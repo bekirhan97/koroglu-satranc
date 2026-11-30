@@ -379,6 +379,15 @@ await s.click('.storm-side button:has-text("Atla")'); await s.waitForTimeout(800
 await shot(s, '14-streak');
 await s.click('.storm-side button:has-text("Bitir")'); await s.waitForTimeout(1500);
 
+step('Bulmacalar → Rekortmenler (en yüksek skorlar; Sıralama\'dan ayrı)');
+MOCK.db.scores.push({ student_id: sid2, kind: 'storm3', score: 27 }, { student_id: sid2, kind: 'rush3', score: 99 }, { student_id: sid2, kind: 'streak', score: 14 });
+await s.click('.tab:has-text("Rekortmenler")'); await s.waitForTimeout(2000);
+console.log('  bölüm:', await s.locator('.rec-h').allTextContents(), '· kart:', await s.locator('.rec-card').count(), '· podyum satırı:', await s.locator('.rec-row').count());
+console.log('  Storm kartı:', (await s.locator('.rec-card').first().textContent()).replace(/\s+/g, ' '));
+await shot(s, '14b-rekortmenler');
+await s.click('.rec-card:has-text("Rush") button:has-text("Hayatta kal")'); await s.waitForTimeout(1000);
+console.log('  Rush · Hayatta kal:', (await s.locator('.rec-card:has-text("Rush")').first().textContent()).replace(/\s+/g, ' '));
+
 step('ödev setini çöz (Devam et kartından)');
 await nav(s, 'Ana Sayfa'); await s.waitForTimeout(2000);
 console.log('  devam et kartı şimdi:', await s.locator('.continue-card').textContent().catch(() => 'yok'));

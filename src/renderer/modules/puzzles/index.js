@@ -29,8 +29,8 @@ export default {
     clear(root).append(h('div.module', h('div.module-head', h('h2', this.title), tabsHost), body));
     const swap = (v) => { if (current && current.destroy) current.destroy(); current = v; };
     const setTabs = (active) => clear(tabsHost).append(...[
-      ['train', 'Antrenman', showTrain], ['storm', '⚡ Storm', showStormTab], ['rush', '🏃 Rush', showRushTab], ['streak', '🔥 Streak', showStreakTab], ['mine', 'Oyunlarım', showMineTab], ['review', 'Tekrar', showReview], ['themes', 'Temalar', showThemes], ['sets', 'Setlerim', showSets], ['stats', 'İstatistikler', showStats],
-    ].map(([k, l, f]) => h('button.tab' + (active === k ? '.active' : ''), { onclick: f }, l,
+      ['train', 'Antrenman', showTrain], ['storm', '⚡ Storm', showStormTab], ['rush', '🏃 Rush', showRushTab], ['streak', '🔥 Streak', showStreakTab], window.api.puzzleRecords ? ['records', '🏆 Rekortmenler', showRecordsTab] : null, ['mine', 'Oyunlarım', showMineTab], ['review', 'Tekrar', showReview], ['themes', 'Temalar', showThemes], ['sets', 'Setlerim', showSets], ['stats', 'İstatistikler', showStats],
+    ].filter(Boolean).map(([k, l, f]) => h('button.tab' + (active === k ? '.active' : ''), { onclick: f }, l,
       k === 'review' && dueReviews().length ? h('span.count', dueReviews().length) : null)),
     pill);
     const pill = h('span.rating-pill');
@@ -96,6 +96,11 @@ export default {
     function showStreakTab() {
       setTabs('streak'); swap(null);
       showStreak(body, { setActive: (stop) => swap({ destroy: stop }) });
+    }
+    // web only: best scores of the whole academy (Ayın Şampiyonları + Köroğlu Rekortmenleri)
+    function showRecordsTab() {
+      setTabs('records'); swap(null);
+      window.api.puzzleRecords(body);
     }
 
     function showMineTab() {
