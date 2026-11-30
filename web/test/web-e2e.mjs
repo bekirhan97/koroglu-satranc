@@ -162,7 +162,7 @@ const sid2 = MOCK.addUser('test.ayse', 'x123456', { role: 'student', display_nam
 await c.click('.tab:has-text("Hesaplar")'); await c.waitForTimeout(1500);
 await c.locator('table.accounts tbody tr:has-text("Şükrü") input[type=checkbox]').check(); await c.waitForTimeout(800);
 console.log('  sıralama onayı:', MOCK.db.profiles.find((x) => x.username === studentUser).leaderboard_ok);
-MOCK.db.reports.push({ student_id: sid2, report: { activity: { days: [{ key: '2026-11-25', puzzles: 12 }], streak: { current: 3 } }, ratings: { puzzles: { r: 1620 } } } });
+MOCK.db.reports.push({ student_id: sid2, report: { activity: { days: [{ key: '2026-11-25', puzzles: 12 }], streak: { current: 3 } }, ratings: { puzzles: { r: 1620, rd: 80 } } } });
 
 // ---------- student ----------
 step('başantrenör: ikinci antrenör + özel ders öğrencisi');
@@ -383,6 +383,7 @@ step('Bulmacalar → Rekortmenler (en yüksek skorlar; Sıralama\'dan ayrı)');
 MOCK.db.scores.push({ student_id: sid2, kind: 'storm3', score: 27 }, { student_id: sid2, kind: 'rush3', score: 99 }, { student_id: sid2, kind: 'streak', score: 14 });
 await s.click('.tab:has-text("Rekortmenler")'); await s.waitForTimeout(2000);
 console.log('  bölüm:', await s.locator('.rec-h').allTextContents(), '· kart:', await s.locator('.rec-card').count(), '· podyum satırı:', await s.locator('.rec-row').count());
+console.log('  Bulmaca puanı kartı:', (await s.locator('.rec-card:has-text("Bulmaca puanı")').textContent()).replace(/\s+/g, ' '));
 console.log('  Storm kartı:', (await s.locator('.rec-card').first().textContent()).replace(/\s+/g, ' '));
 await shot(s, '14b-rekortmenler');
 await s.click('.rec-card:has-text("Rush") button:has-text("Hayatta kal")'); await s.waitForTimeout(1000);

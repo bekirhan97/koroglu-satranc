@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { podium, MODES } from '../web/src/records-core.js';
+import { podium, MODES, modesFor } from '../web/src/records-core.js';
 
 const row = (name, value, is_me = false) => ({ name, value, is_me, group_name: null });
 
@@ -24,5 +24,16 @@ test('Rekortmenler: çok eşitlikte en çok 5 satır', () => {
 });
 
 test('Rekortmenler: Storm/Rush/Streak skor türleri', () => {
-  assert.deepEqual(MODES.flatMap((m) => m[2].map((v) => v[0])), ['storm3', 'storm5', 'rush3', 'rush5', 'survival', 'streak']);
+  assert.deepEqual(MODES.flatMap((m) => m[2].map((v) => v[0])), ['rating', 'storm3', 'storm5', 'rush3', 'rush5', 'survival', 'streak']);
+});
+
+test('Rekortmenler: bulmaca puanı yalnız Köroğlu Rekortmenleri\'nde (aylık sayı değil)', () => {
+  assert.deepEqual(modesFor('month').map((m) => m[0]), ['storm', 'rush', 'streak']);
+  assert.deepEqual(modesFor('all').map((m) => m[0]), ['rating', 'storm', 'rush', 'streak']);
+});
+
+test('Rekortmenler: kesinleşmemiş bulmaca puanı podyuma çıkmaz', () => {
+  const { top, me } = podium([{ name: 'Ali K.', value: 1700, is_me: false }, { name: 'Ben', value: 1900, is_me: true, provisional: true }]);
+  assert.deepEqual(top.map((r) => r.name), ['Ali K.']);
+  assert.ok(me.provisional);
 });
