@@ -38,11 +38,13 @@ import { mountExam } from '../../src/renderer/modules/exam/index.js';
 import { accountsHooks, syncReports, fetchLeaderboard, leaderboardView } from './coach.js';
 import brandLogo from '../../src/renderer/assets/brand.png';
 import { installCard } from './install.js';
+import { startPresence, coachOnline } from './online.js';
 
 const app = document.getElementById('app');
 let me = null;          // profiles row of the signed-in user
 let mounted = null;
 let activeId = 'home';
+let presence = null;     // students: "🟢 Şu an çevrimiçi" heartbeat (web/src/online.js)
 teacher.title = 'Antrenör';
 lichessPlay.short = 'Lichess'; gtm.short = 'Tahmin Et'; openings.short = 'Açılış'; play.short = 'Oyna'; puzzles.short = 'Bulmaca';
 const MODULES = [schedule, videos, puzzles, endgame, strategy, gtm, openings, play, lichessPlay, tournament, ranking, teacher];
@@ -146,7 +148,7 @@ async function start() {
   if (lr && lr.username) toast(lr.play ? `Lichess oyun izni verildi: @${lr.username}` : `Lichess hesabınız bağlandı: @${lr.username}`, 'ok');
   ensureRegistered().catch(() => {});
   if (playToken()) live.start();
-  if (me.role === 'student') { await syncAssignments(); scheduleReport(lr && lr.username ? 1000 : 5000); }
+  if (me.role === 'student') { await syncAssignments(); scheduleReport(lr && lr.username ? 1000 : 5000); if (!presence) presence = startPresence(() => activeId); }
   else scheduleReport(8000);
   // free plan keeps no backups: remind the academy owner weekly
   if (me.role === 'coach' && !me.coach_id) { const d = daysSinceBackup(); if (d == null || d >= 7) setTimeout(() => toast(d == null ? 'Akademinin yedeğini almayı unutma: Ayarlar → Yedek' : `Son yedek ${d} gün önce. Ayarlar → Yedek`, ''), 4000); }
@@ -230,6 +232,7 @@ function go(id) {
   mounted = null;
   activeId = id;
   window.__activePage = id;
+  if (presence) setTimeout(() => presence.pageChanged(), 0);
   const content = h('div.content');
   layout(content);
   window.scrollTo(0, 0);
@@ -313,6 +316,7 @@ async function renderHome(root) {
       me.role === 'coach' ? h('div.hero-actions', h('button.btn.primary', { onclick: () => go('teacher') }, 'Öğrencilerim')) : null),
     annHost,
     contHost,
+    me.role === 'coach' ? coachOnline(Object.fromEntries(MODULES.map((m) => [m.id, m.id === 'teacher' ? 'Antrenör' : m.title]))) : null,
     me.role === 'coach' ? coachAlerts(me, go) : null,
     me.role === 'student' ? homeLessonReport(go) : null,
     me.role === 'student' ? homeNextLesson(go) : null,

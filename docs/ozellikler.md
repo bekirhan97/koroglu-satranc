@@ -17,6 +17,7 @@ Bu dosya o notun eski "Nasıl kullanılır" bölümüdür (27.11.2026'da taşın
 - **Öğrencilerim (↻ Yenile):** puan, seri, son 28 gün, ödev %, zayıf temalar, rozetler, sınavlar. **Veli raporu (PDF)**: öğrenci sayfası → yazdır → "PDF olarak kaydet".
 - **Duyurular:** herkese ya da gruba; 1 gün … süresiz; öğrenci ✓ ile gizler.
 - **Antrenör uyarıları (ana sayfa):** son 2+ derse gelmeyen (mazeretli hariç), 7 gündür çalışmayan/hiç girmeyen, son günü 2 gün içinde olup ödevi açmayan, 14 günde bulmaca puanı 100+ düşen. Ders kartında grubun zayıf temaları.
+- **🟢 Şu an çevrimiçi (antrenör ana sayfası, yalnız hocalar):** siteyi şu an açık tutan öğrenciler, hangi bölümde oldukları (📍 Bulmacalar, Oyunsonu…) ve kaç dakikadır içeride oldukları; 30 sn'de bir yenilenir. "Son görülme ▾": diğerleri için en son ne zaman açtığı ya da çalıştığı (az önce / 25 dk önce / dün 21:40 / hiç girmedi). Öğrencinin tarayıcısı sayfa açıkken dakikada bir haber verir; sekme kapanınca ya da arka plana alınınca hemen çevrimdışı görünür (en geç 2,5 dk). Öğrenciler birbirini görmez.
 - **Çalışmalar (Antrenör → Çalışmalar):** dönem (Bugün … Geçen ay) × öğrenci/grup × filtre. Sütunlar: Bulmaca, Tekrar, Hız oyunu, Açılış, Tahmin Et, Motor/Maia, Video, Lichess, Oyunsonu, Aktif gün, Ders, Puan. Sıralanır; "Excel'e aktar" (CSV). Rakamlar öğrencinin son raporundan (70 gün).
 - **Hata kaydı:** Ayarlar → "Hata kaydı (son 7 gün)": kim, ne zaman, hangi ekran/cihaz. Öğrenci "çalışmıyor" derse önce buraya bak.
 
@@ -50,6 +51,7 @@ Bu dosya o notun eski "Nasıl kullanılır" bölümüdür (27.11.2026'da taşın
 - **Yalnız velisi açık rıza veren öğrenciler görünür:** Hesaplar → "Sıralamada" kutusu (varsayılan kapalı). Adlar "Ayşe Y.".
 - **🎓 Hocalar sıralaması:** yalnız antrenörler görür; antrenör cihazları da rapor gönderir.
 - **🏆 Rekortmenler (Bulmacalar sekmesi, yalnız web):** Sıralama'dan ayrı; çalışma miktarı değil **en yüksek skor**. İki bölüm: **Ayın Şampiyonları** (bu ayın en iyileri, ayın 1'inde sıfırlanır) ve **Köroğlu Rekortmenleri** (tüm zamanlar; ayrıca **🧩 Bulmaca puanı** kartı: şu anki Antrenman puanı, yalnız puanı kesinleşenler ≈10+ bulmaca — 1500 başlangıç puanı podyuma çıkmaz). Storm (3/5 dk), Rush (3/5 dk/Hayatta kal), Streak kartlarında akademi geneli ilk 3 (eşit skor aynı sıra, en çok 5 satır) + öğrencinin kendi sırası ve "podyuma X kaldı". Yalnız veli onaylılar görünür.
+- **🏆 Rekortmenler: Oyunsonu, Strateji, Tahmin Et (yalnız web):** her modülde ayrı sekme, iki kart: **Ayın Şampiyonları** ve **Köroğlu Rekortmenleri** (akademi geneli ilk 3 + kendi sıran + "podyuma X kaldı"). Oyunsonu/Strateji: her konumun/sorunun en iyi yıldızı toplanır (en çok 3); aylık = bu ay ilk kez bitirilenlerin yıldızı. Tahmin Et: tüm zamanlar = şu anki Tahmin Et puanı, aylık = bu ay ulaşılan en yüksek puan; puanı kesinleşmeyen podyuma çıkmaz. Yalnız veli onaylılar görünür.
 
 ## Diğer
 - **Bildirimler:** Ayarlar → Bildirimler → "Bildirimleri aç" (her cihazda ayrı, deneme bildirimi gelir). Öğrenciye: yeni ödev, duyuru, ders iptali/geri alma, ders raporu. iPhone'da yalnız ana ekrana eklenmiş sitede (iOS 16.4+). Gerçek telefonda henüz denenmedi.

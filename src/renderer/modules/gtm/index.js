@@ -28,6 +28,7 @@ export default {
       clear(tabsHost).append(...[
         h('button.tab' + (active === 'list' ? '.active' : ''), { onclick: showList }, 'Oyunlar'),
         h('button.tab' + (active === 'stats' ? '.active' : ''), { onclick: showStats }, 'İstatistikler'),
+        window.api.skillRecords ? h('button.tab' + (active === 'records' ? '.active' : ''), { onclick: showRecords }, '🏆 Rekortmenler') : null,
         active === 'play' ? h('button.tab.active', 'Oynanıyor') : null,
         active === 'review' ? h('button.tab.active', 'İnceleme') : null,
         h('span.rating-pill', { title: 'Hamleyi Tahmin Et puanınız' }, `Puan: ${store.profile.ratings.gtm.r.toFixed(0)}`)].filter(Boolean));
@@ -38,6 +39,8 @@ export default {
       swap(v); v.mount();
     };
     const showStats = () => { setTabs('stats'); swap(null); renderStats(body); };
+    // web only: the academy's best Tahmin Et ratings (Ayın Şampiyonları + Köroğlu Rekortmenleri)
+    const showRecords = () => { setTabs('records'); swap(null); window.api.skillRecords(body, 'gtm'); };
     const showPlay = (game, { rated }) => {
       setTabs('play');
       const v = new PlayView(body, game, { rated, onExit: showList, onReview: (att) => showReview(game, att) });

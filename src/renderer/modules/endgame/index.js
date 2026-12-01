@@ -209,6 +209,7 @@ export default {
     const custom = window.endgameHooks || null;
     const setTabs = (active) => clear(tabsHost).append(...[
       ['lessons', 'Dersler', () => showHome()], ['puzzles', 'Bulmacalar', showPuzzles], custom ? ['custom', 'Hocanın konumları', () => showCustom()] : null,
+      window.api.skillRecords ? ['records', '🏆 Rekortmenler', () => { setTabs('records'); window.api.skillRecords(body, 'endgame'); }] : null,
     ].filter(Boolean).map(([k, l, f]) => h('button.tab' + (active === k ? '.active' : ''), { onclick: () => { swap(null); f(); } }, l)));
     const loading = () => clear(body).append(h('div.empty', 'Yükleniyor…'));
     const done = (l) => progress.get(l.id);
