@@ -3,7 +3,7 @@
 // and kept in memory; writes go to the server in the background (debounced per key).
 import { supa } from './supa.js';
 import { engine } from './engine.js';
-import { recordsView } from './records.js';
+import { recordsView, skillRecordsView } from './records.js';
 
 const cache = new Map();
 const pending = new Map(); // key -> timer
@@ -145,6 +145,8 @@ window.api = {
   showFile: () => {},
   // Bulmacalar → "🏆 Rekortmenler" tab (web only; best scores, separate from the Sıralama module)
   puzzleRecords: (root) => recordsView(root),
+  // Oyunsonu / Strateji / Tahmin Et → "🏆 Rekortmenler" tab (web only; kind endgame | strategy | gtm)
+  skillRecords: (root, kind) => skillRecordsView(root, kind),
   // Storm / Rush / Streak results for the leaderboards
   scoreRun: (kind, score) => { if (userId) supa.from('scores').insert({ student_id: userId, kind, score: Math.min(2000, score | 0) }).then(({ error }) => { if (error) console.error('Skor kaydedilemedi', error); }); },
   // Stockfish (WASM, ./engine.js)

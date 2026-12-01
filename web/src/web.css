@@ -163,6 +163,8 @@ table.lb tr.me td { background: #fff3d6; font-weight: 700; }
 .rec-h { margin: 0 0 2px; font-size: 20px; }
 .rec-sub { margin-bottom: 10px; }
 .rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+/* Oyunsonu / Strateji / Tahmin Et: two cards (this month, all time) */
+.rec-grid.two { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); max-width: 760px; margin-bottom: 10px; }
 .rec-card { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .rec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .rec-title { font-weight: 700; font-size: 17px; }
@@ -283,6 +285,14 @@ table.lb tr.me td { background: #fff3d6; font-weight: 700; }
 .alert-k { font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .alert-row { display: flex; flex-direction: column; }
 .alert-row.hidden { display: none; }
+/* Coach home: "🟢 Şu an çevrimiçi" */
+.online-panel .panel-title { display: flex; align-items: center; gap: 8px; }
+.online-list { display: flex; flex-direction: column; gap: 2px; }
+.online-list.offline { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.online-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
+.online-dot { width: 9px; height: 9px; border-radius: 50%; background: #2fa84f; box-shadow: 0 0 0 3px #2fa84f33; flex: none; }
+.online-dot.off { background: #b9b2ab; box-shadow: none; }
+.online-where { font-size: 14px; }
 .push-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 /* Study report */

@@ -144,14 +144,19 @@ export default {
     let current = null;
     const state = { level: 0 };
     const body = h('div.module-body');
-    clear(root).append(h('div.module', h('div.module-head', h('h2', 'Strateji')), body));
+    const tabsHost = h('div.tabs');
+    clear(root).append(h('div.module', h('div.module-head', h('h2', 'Strateji'), tabsHost), body));
     const swap = (v) => { if (current && current.destroy) current.destroy(); current = v; };
+    // "Sorular" (the chapters) and, on the web, "🏆 Rekortmenler" (the academy's best star totals)
+    const setTabs = (active) => clear(tabsHost).append(...[['list', 'Sorular', () => showHome()],
+      api.skillRecords ? ['records', '🏆 Rekortmenler', () => { setTabs('records'); api.skillRecords(body, 'strategy'); }] : null,
+    ].filter(Boolean).map(([k, l, f]) => h('button.tab' + (active === k ? '.active' : ''), { onclick: () => { swap(null); f(); } }, l)));
     const done = (x) => progress.get(x.id);
     const stat = (ls) => ({ n: ls.length, d: ls.filter(done).length, s: ls.reduce((a, x) => a + ((done(x) || {}).stars || 0), 0) });
     const loading = () => clear(body).append(h('div.empty', 'Yükleniyor…'));
 
     async function showHome() {
-      swap(null); loading();
+      swap(null); setTabs('list'); loading();
       let d;
       try { [d] = await Promise.all([loadStrategy(), progress.load()]); } catch (e) { clear(body).append(h('div.empty', e.message)); return; }
       const all = stat(d.items);
@@ -174,7 +179,7 @@ export default {
     }
 
     async function showChapter(chId, scrollId) {
-      swap(null); loading();
+      swap(null); setTabs('list'); loading();
       const d = await loadStrategy(); await progress.load();
       const c = d.chapters.find((x) => x.id === chId);
       const ls = d.items.filter((x) => x.ch === chId && (!state.level || x.level === state.level));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { podium, MODES, modesFor } from '../web/src/records-core.js';
+import { podium, MODES, modesFor, SKILLS, isSkillKind } from '../web/src/records-core.js';
 
 const row = (name, value, is_me = false) => ({ name, value, is_me, group_name: null });
 
@@ -36,4 +36,14 @@ test('Rekortmenler: kesinleşmemiş bulmaca puanı podyuma çıkmaz', () => {
   const { top, me } = podium([{ name: 'Ali K.', value: 1700, is_me: false }, { name: 'Ben', value: 1900, is_me: true, provisional: true }]);
   assert.deepEqual(top.map((r) => r.name), ['Ali K.']);
   assert.ok(me.provisional);
+});
+
+test('Rekortmenler: Oyunsonu / Strateji / Tahmin Et türleri', () => {
+  assert.deepEqual(Object.keys(SKILLS), ['endgame', 'strategy', 'gtm']);
+  assert.ok(isSkillKind('skill:endgame') && isSkillKind('skill:gtm'));
+  // leaderboard2's 'strategy' (how many questions) is not a skill kind; unknown kinds are rejected
+  assert.ok(!isSkillKind('strategy') && !isSkillKind('skill:storm3') && !isSkillKind(null));
+  assert.equal(SKILLS.endgame.unit, 'yıldız');
+  assert.equal(SKILLS.gtm.unit, 'puan');
+  assert.ok(SKILLS.gtm.provisional.includes('oyun'));
 });

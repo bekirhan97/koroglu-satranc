@@ -5,14 +5,14 @@ import { dayPoints } from '../../src/renderer/core/points.js';
 import crypto from 'node:crypto';
 
 export function createMock() {
-  const db = { profiles: [], kv: [], assignments: [], assignment_targets: [], reports: [], videos: [], lichess_accounts: [], announcements: [], student_coaches: [], classes: [], class_members: [], sessions: [], attendance: [], scores: [], client_errors: [], session_notes: [], session_reads: [], endgame_positions: [], opponents: [], tournament_games: [], game_comments: [] };
+  const db = { profiles: [], kv: [], assignments: [], assignment_targets: [], reports: [], videos: [], lichess_accounts: [], announcements: [], student_coaches: [], classes: [], class_members: [], sessions: [], attendance: [], scores: [], client_errors: [], session_notes: [], session_reads: [], endgame_positions: [], opponents: [], tournament_games: [], game_comments: [], presence: [] };
   const users = new Map(); // email -> { id, password }
   const pushes = []; // calls to the bildirim function
   const tokens = new Map(); // token -> user id
   const DOMAIN = 'kullanici.koroglu-satranc.app';
   const groupsOfMock = (sid) => db.class_members.filter((m) => m.student_id === sid).map((m) => db.classes.find((c) => c.id === m.class_id)).filter((c) => c && c.kind === 'grup').map((c) => c.name);
   const myGroupsMock = (p) => [...new Set([...(p.group_name ? [p.group_name] : []), ...groupsOfMock(p.id)])];
-  const keyOf = { kv: ['user_id', 'key'], reports: ['student_id'], profiles: ['id'], assignments: ['id'], videos: ['id'], assignment_targets: ['assignment_id', 'student_id'], announcements: ['id'], lichess_accounts: ['user_id'], classes: ['id'], class_members: ['class_id', 'student_id'], sessions: ['id'], attendance: ['session_id', 'student_id'], scores: ['id'], client_errors: ['id'], session_notes: ['session_id', 'student_id'], session_reads: ['session_id', 'student_id'], endgame_positions: ['id'], opponents: ['id'], tournament_games: ['id'], game_comments: ['game_id', 'ply'] };
+  const keyOf = { kv: ['user_id', 'key'], reports: ['student_id'], profiles: ['id'], assignments: ['id'], videos: ['id'], assignment_targets: ['assignment_id', 'student_id'], announcements: ['id'], lichess_accounts: ['user_id'], classes: ['id'], class_members: ['class_id', 'student_id'], sessions: ['id'], attendance: ['session_id', 'student_id'], scores: ['id'], client_errors: ['id'], session_notes: ['session_id', 'student_id'], session_reads: ['session_id', 'student_id'], endgame_positions: ['id'], opponents: ['id'], tournament_games: ['id'], game_comments: ['game_id', 'ply'], presence: ['user_id'] };
 
   const prof = (id) => db.profiles.find((x) => x.id === id);
   const academyOf = (p) => (p ? (p.role === 'coach' && !p.coach_id ? p.id : p.coach_id) : null);
@@ -130,6 +130,30 @@ export function createMock() {
         return { name: t.display_name.split(' ')[0] + ' ' + t.display_name.split(' ').pop()[0] + '.', is_me: t.id === uid, group_name: t.group_name, value: Math.round(pr.r || 0), provisional: (pr.rd ?? 350) > 110 };
       }).filter((r) => (!r.provisional && r.value > 0) || r.is_me).sort((a, b2) => b2.value - a.value);
       return json(route, 200, rows);
+    }
+    if (p === '/rest/v1/rpc/skill_records') { // Rekortmenler: Oyunsonu/Strateji stars, Tahmin Et rating (all time only here)
+      const b = JSON.parse(req.postData() || '{}'); const uid = userFromReq(req); const me = prof(uid);
+      const kvOf = (id, key) => (db.kv.find((x) => x.user_id === id && x.key === key) || {}).value || {};
+      const rows = db.profiles.filter((x) => x.role === 'student' && x.coach_id === academyOf(me) && (x.leaderboard_ok || x.id === uid)).map((t) => {
+        let v = 0, prov = false;
+        if (b.kind === 'endgame' || b.kind === 'strategy') v = Object.values(kvOf(t.id, b.kind)[b.kind === 'endgame' ? 'lessons' : 'items'] || {}).reduce((a, x) => a + Math.min(3, x.stars || 0), 0);
+        if (b.kind === 'gtm') { const g = ((kvOf(t.id, 'profile').ratings || {}).gtm) || {}; v = Math.round(g.r || 0); prov = (g.rd ?? 350) > 110; }
+        return { name: t.display_name.split(' ')[0] + ' ' + t.display_name.split(' ').pop()[0] + '.', is_me: t.id === uid, group_name: t.group_name, value: v, provisional: prov };
+      }).filter((r) => (!r.provisional && r.value > 0) || r.is_me).sort((a, b2) => b2.value - a.value);
+      return json(route, 200, rows);
+    }
+    if (p === '/rest/v1/rpc/ping') { // Çevrimiçi: students only
+      const b = JSON.parse(req.postData() || '{}'); const uid = userFromReq(req); const me = prof(uid);
+      if (me && me.role === 'student') { const now = new Date().toISOString(); const cur = db.presence.find((x) => x.user_id === uid);
+        if (cur) Object.assign(cur, { last_seen: now, page: b.page_id || cur.page, active: b.is_active !== false, online_since: !cur.active && b.is_active !== false ? now : cur.online_since });
+        else db.presence.push({ user_id: uid, last_seen: now, online_since: now, page: b.page_id, active: b.is_active !== false }); }
+      return json(route, 204);
+    }
+    if (p === '/rest/v1/rpc/online_students') {
+      const uid = userFromReq(req); const me = prof(uid);
+      if (!me || me.role !== 'coach') return json(route, 200, []);
+      return json(route, 200, db.profiles.filter((x) => x.role === 'student' && x.coach_id === academyOf(me)).map((t) => { const pr = db.presence.find((x) => x.user_id === t.id);
+        return { id: t.id, username: t.username, name: t.display_name, group_name: t.group_name, last_seen: pr ? pr.last_seen : null, online_since: pr ? pr.online_since : null, page: pr ? pr.page : null, online: !!(pr && pr.active && Date.now() - Date.parse(pr.last_seen) < 150000) }; }));
     }
     if (p === '/rest/v1/rpc/set_leaderboard_ok') { const b = JSON.parse(req.postData() || '{}'); const st = db.profiles.find((x) => x.id === b.student); st.leaderboard_ok = b.ok; return json(route, 204); }
     if (p === '/rest/v1/rpc/leaderboard') {
