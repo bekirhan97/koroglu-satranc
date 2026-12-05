@@ -5,6 +5,7 @@ import { ListView } from './list.js';
 import { PlayView } from './play.js';
 import { ReviewView } from './review.js';
 import { renderStats } from './stats.js';
+import { activeAttempt, hasFinished } from './session.js';
 
 export default {
   id: 'gtm',
@@ -52,6 +53,9 @@ export default {
       swap(v); v.mount();
     };
     showList();
+    // opened for one game (web: today's plan): resume it, or start it rated if it was never played
+    const g = ctx && ctx.start ? store.games.find((x) => x.id === ctx.start) : null;
+    if (g) { const a = activeAttempt(g.id); if (a) showPlay(g, { rated: a.rated }); else if (!hasFinished(g.id)) showPlay(g, { rated: true }); }
     return { unmount: () => swap(null) };
   },
 };

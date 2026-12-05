@@ -43,7 +43,7 @@ export function goalProgress(goal, day) {
   return { items, met: items.every((i) => i.done >= i.target) };
 }
 
-const studied = (d) => !!d && ['puzzles', 'reviews', 'openings', 'gtmMoves', 'playGames'].some((k) => d[k] > 0);
+const studied = (d) => !!d && ['puzzles', 'reviews', 'openings', 'gtmMoves', 'gtmGames', 'playGames', 'endgames', 'strategy', 'videos', 'lichessGames'].some((k) => d[k] > 0);
 
 // Streak: consecutive days with study (or with the goal met, when there is a goal).
 // Today does not break the streak while it is still in progress.
