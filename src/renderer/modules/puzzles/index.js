@@ -277,6 +277,7 @@ export default {
     if (open) solveSet(open, 'next', opts.onSetDone);
     else if (want.length) showSets();
     else if (opts.tab === 'mine') showMineTab();
+    else if (opts.tab === 'review') showReview();
     else showTrain();
     return { unmount: () => { swap(null); window.removeEventListener('ratings-changed', refreshPill); } };
   },

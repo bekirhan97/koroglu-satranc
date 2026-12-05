@@ -12,6 +12,7 @@ import { PuzzleSolver } from '../../src/renderer/modules/puzzles/solver.js';
 import { themeName } from '../../src/renderer/modules/puzzles/themes.js';
 import { notify } from './push.js';
 import { finishDialog, shareDialog, makeupStatus, openStudentReport } from './lessonReport.js';
+import { suggestedMarks } from './today-core.js';
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 const DAYS_SHORT = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -112,7 +113,7 @@ async function coachView(body, me) {
     const card = (l) => {
       const att = attOf(l);
       const came = att.filter((a) => a.status === 'geldi').length;
-      return h('button.lesson' + (l.cancelled ? '.cancelled' : '') + (l.kind === 'ozel' ? '.ozel' : '') + (l.kind === 'tek' ? '.tek' : ''), { onclick: () => lessonDialog(l, att, me, draw) },
+      return h('button.lesson' + (l.cancelled ? '.cancelled' : '') + (l.kind === 'ozel' ? '.ozel' : '') + (l.kind === 'tek' ? '.tek' : ''), { onclick: () => openLesson(l, me, draw) },
         h('div.lesson-time', `${l.start}–${endTime(l.start, l.duration)}`),
         h('div.lesson-name', l.name),
         h('div.lesson-meta', [coachShort(l.coach_ids), `${l.student_ids.length} öğr.`, placeText(l.location)].filter(Boolean).join(' · ')),
@@ -244,10 +245,14 @@ function showPuzzle(p, title) {
   v.mount();
 }
 
-function lessonDialog(l, att, me, done) {
+function lessonDialog(l, att, me, done, joins = []) {
   const hwHost = h('div.lesson-hw');
   const repHost = h('div.lesson-hw');
   const marks = Object.fromEntries(att.map((a) => [a.student_id, a.status]));
+  // nothing marked yet: students who tapped "Derse katıl" are suggested as "geldi"
+  const suggested = suggestedMarks(l, att, joins);
+  Object.assign(marks, suggested);
+  const joinedAt = Object.fromEntries(joins.filter((j) => j.lesson_key === l.key).map((j) => { const t = j.joined_at ? new Date(j.joined_at) : null; return [j.student_id, t && !isNaN(t) ? t.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '']; }));
   const note = h('textarea.paste', { rows: 3, placeholder: 'Bu derste ne işlendi? (örn. Çatal 2. bölüm, ödev: 10 bulmaca)' }, l.note || '');
   const rows = l.student_ids.map((sid) => {
     const btns = ATT.map(([k, label, icon]) => h('button.att-btn.' + k + (marks[sid] === k ? '.on' : ''), { title: label, onclick: (e) => {
@@ -255,13 +260,14 @@ function lessonDialog(l, att, me, done) {
       [...e.target.parentNode.children].forEach((b) => b.classList.remove('on'));
       if (marks[sid]) e.target.classList.add('on');
     } }, icon));
-    return h('div.att-row', h('span', studentName(sid)), h('span.att-btns', btns));
+    return h('div.att-row', h('span', studentName(sid), sid in joinedAt ? h('span.muted.small', ` · 🎥 katıldı${joinedAt[sid] ? ' ' + joinedAt[sid] : ''}`) : null), h('span.att-btns', btns));
   });
   const allCame = h('button.btn.small', { onclick: () => { for (const sid of l.student_ids) marks[sid] = 'geldi'; body.querySelectorAll('.att-btn').forEach((b) => b.classList.toggle('on', b.classList.contains('geldi'))); } }, 'Hepsi geldi');
   const body = h('div.form-col',
     h('div.muted', `${DAYS[(parseKey(l.date).getDay() + 6) % 7]} ${fmtDate(parseKey(l.date))} · ${l.start}–${endTime(l.start, l.duration)}`, l.location ? ` · ${placeText(l.location)}` : '', l.coach_ids.length ? ` · ${coachShort(l.coach_ids)}` : '', l.cancelled ? '' : joinBtn(l.location, '.ml') || ''),
     l.cancelled ? h('div.chip.warn', 'Bu ders iptal edildi') : null,
     h('div.form-l', 'Yoklama', h('span.spacer'), l.student_ids.length ? allCame : null),
+    Object.keys(suggested).length ? h('div.att-hint', `🎥 Bağlantıya tıklayan ${Object.keys(suggested).length} öğrenci "geldi" olarak işaretlendi. Kontrol edip diğerlerini işaretle, sonra Kaydet.`) : null,
     l.student_ids.length ? h('div.att-list', rows) : h('div.muted.small', 'Bu derse kayıtlı öğrenci yok.'),
     h('div.form-l', 'Ders notu'), note,
     hwHost, repHost);
@@ -337,10 +343,45 @@ export function lessonLink(loc) {
   try { return u && /^https?:$/.test(new URL(u).protocol) ? u : null; } catch { return null; }
 }
 const placeText = (loc) => (lessonLink(loc) ? 'Online' : loc);
-const joinBtn = (loc, cls = '') => {
+const joinBtn = (loc, cls = '', l = null) => {
   const u = lessonLink(loc);
-  return u ? h('a.btn.small.join-btn' + cls, { href: u, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => e.stopPropagation() }, '🎥 Derse katıl') : null;
+  return u ? h('a.btn.small.join-btn' + cls, { href: u, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => { e.stopPropagation(); recordJoin(l); } }, '🎥 Derse katıl') : null;
 };
+
+// A student taps "Derse katıl" from 30 min before the lesson until its end: remembered (lesson_joins) and offered
+// to the coach as the attendance ("geldi") — the coach only confirms.
+function recordJoin(l) {
+  const me = window.__me;
+  if (!me || me.role !== 'student' || !l || !l.key) return;
+  const [y, m, d] = l.date.split('-').map(Number);
+  const [hh, mm] = String(l.start || '00:00').split(':').map(Number);
+  const start = new Date(y, m - 1, d, hh, mm).getTime();
+  const t = Date.now();
+  if (t < start - 30 * 60e3 || t > start + (l.duration || 60) * 60e3) return;
+  supa.from('lesson_joins').upsert({ student_id: me.id, lesson_key: l.key, academy_id: me.coach_id || me.id, date: l.date }, { onConflict: 'student_id,lesson_key', ignoreDuplicates: true })
+    .then(({ error }) => { if (error) console.warn('Derse katıl kaydı:', error.message); });
+}
+export async function lessonJoins(keys) {
+  if (!keys.length) return [];
+  const { data } = await supa.from('lesson_joins').select('student_id, lesson_key, joined_at').in('lesson_key', keys);
+  return data || [];
+}
+
+// For the coach home (today.js): lessons between two days with their attendance, and opening one.
+export async function lessonsBetween(from, days) {
+  await Promise.all([academyStudents().catch(() => []), academyCoaches().catch(() => [])]);
+  const data = await loadAll(from, addDays(from, days - 1));
+  return { ...data, lessons: expandLessons(data.classes, data.sessions, from, days) };
+}
+export async function openLesson(l, me, done) {
+  await Promise.all([academyStudents().catch(() => []), academyCoaches().catch(() => [])]);
+  const [{ data: att }, joins] = await Promise.all([
+    l.session ? supa.from('attendance').select('*').eq('session_id', l.session.id) : Promise.resolve({ data: [] }),
+    lessonJoins([l.key]).catch(() => []),
+  ]);
+  lessonDialog(l, att || [], me, done, joins);
+}
+export function editClassOf(l, me, done) { if (l.cls) classEditDialog(l.cls, me, done); }
 
 async function classEditDialog(c, me, done) {
   const students = Object.values(meta.students).sort((a, b) => a.display_name.localeCompare(b.display_name, 'tr'));
@@ -490,7 +531,7 @@ async function studentView(body) {
   const attLabel = { geldi: '✓ Geldin', gelmedi: '✗ Gelmedin', mazeretli: 'Mazeretli' };
   clear(body).append(h('div.schedule-student',
     h('div.panel', h('div.panel-title', 'Sonraki derslerin'),
-      next.length ? next.map((l) => h('div.next-row' + (l.cancelled ? '.cancelled' : ''), h('b', l.dayLabel), h('span', `${l.start}–${endTime(l.start, l.duration)}`), h('span', l.name), l.location && !lessonLink(l.location) ? h('span.muted.small', l.location) : null, l.cancelled ? null : joinBtn(l.location),
+      next.length ? next.map((l) => h('div.next-row' + (l.cancelled ? '.cancelled' : ''), h('b', l.dayLabel), h('span', `${l.start}–${endTime(l.start, l.duration)}`), h('span', l.name), l.location && !lessonLink(l.location) ? h('span.muted.small', l.location) : null, l.cancelled ? null : joinBtn(l.location, '', l),
         l.cancelled ? h('span.chip.warn', 'İptal') : null, l.makeup ? h('span.chip', 'Telafi') : null))
         : h('div.muted', 'Önümüzdeki günlerde dersin görünmüyor.')),
     h('div.panel', h('div.panel-title', 'Geçmiş dersler'),
@@ -531,7 +572,7 @@ export function homeNextLesson(go) {
   nextLessons(1).then(([l]) => {
     if (!l) return;
     host.append(h('div.panel.next-lesson' + (l.cancelled ? '.cancelled' : ''), { onclick: () => go('program') },
-      h('div.nl-icon', '📅'), h('div', h('div.muted.small', l.cancelled ? 'Ders iptal edildi' : 'Sonraki dersin'), h('b', `${l.dayLabel} ${l.start}`), ' · ', l.name, l.location && !lessonLink(l.location) ? h('span.muted.small', ` · ${l.location}`) : null), l.cancelled ? null : joinBtn(l.location, '.big')));
+      h('div.nl-icon', '📅'), h('div', h('div.muted.small', l.cancelled ? 'Ders iptal edildi' : 'Sonraki dersin'), h('b', `${l.dayLabel} ${l.start}`), ' · ', l.name, l.location && !lessonLink(l.location) ? h('span.muted.small', ` · ${l.location}`) : null), l.cancelled ? null : joinBtn(l.location, '.big', l)));
   }).catch(() => {});
   return host;
 }
