@@ -16,6 +16,14 @@ const errors = [];
 async function newPage(viewport = { width: 1280, height: 820 }) {
   const ctx = await browser.newContext({ viewport });
   if (MOCK) await MOCK.attach(ctx);
+  // element names as strict as older Safari (iPad, Safari 16): new Chrome accepts e.g. 'datalist#id', Safari 16 throws
+  await ctx.addInitScript(() => {
+    const orig = Document.prototype.createElement;
+    Document.prototype.createElement = function (name, opts) {
+      if (!/^[A-Za-z_:][\w.:-]*$/.test(name)) throw new DOMException('The string contains invalid characters.', 'InvalidCharacterError');
+      return orig.call(this, name, opts);
+    };
+  });
   // fake endgame tablebase: whoever still has a queen/rook/pawn wins, else draw (enough to test the flow)
   await ctx.route('https://tablebase.lichess.ovh/**', (route) => {
     const fen = decodeURIComponent(new globalThis.URL(route.request().url()).searchParams.get('fen'));

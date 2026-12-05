@@ -4,8 +4,13 @@ export function h(tag, attrs = {}, ...children) {
     children.unshift(attrs);
     attrs = {};
   }
-  const [name, ...classes] = tag.split('.');
+  // 'tag.class1.class2' and 'tag#id' ('#id' must not reach createElement: older Safari throws on it)
+  const parts = tag.split(/(?=[.#])/);
+  const name = parts.length && !/^[.#]/.test(parts[0]) ? parts.shift() : '';
   const el = document.createElement(name || 'div');
+  const classes = parts.filter((p) => p[0] === '.' && p.length > 1).map((p) => p.slice(1));
+  const id = parts.find((p) => p[0] === '#' && p.length > 1);
+  if (id) el.id = id.slice(1);
   if (classes.length) el.className = classes.join(' ');
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
