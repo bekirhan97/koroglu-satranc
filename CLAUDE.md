@@ -30,6 +30,7 @@ Bekir (akademi sahibi) ile Türkçe konuş; teknik terimleri sade anlat. Arayüz
 ## Kalıplar
 - Saf mantık `*-core.js` dosyasına + `test/` altında test; arayüz ayrı dosyada.
 - Web'e özel yerler `window.api.web` ve `window.webHooks`; masaüstü modüllerini web için bozma.
+- **Eski Safari (iPad'ler, Safari 16):** esbuild hedefi `safari15`; yeni API kullanma (Object.groupBy, Set.union, Promise.withResolvers, Array.fromAsync…). `h('etiket#id.sinif')` desteklenir; etikete başka karakter koyma (Safari 16 `createElement`'te hata verir, yeni Chrome vermez). Uçtan uca test `createElement`'i Safari 16 kadar katı yapar; `client_errors` tablosunda tarayıcı (`ua`) yazar.
 - Çocuk verisi (KVKK): yeni kişisel veri alanı eklerken Bekir'e söyle; aydınlatma metnine girmesi gerekebilir.
 
 ## Bekir'in bilgisayarı
