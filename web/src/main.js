@@ -43,6 +43,7 @@ import { planCard, planSummary, planEndgames, planStrategy, planGame } from './p
 import { coachToday } from './today.js';
 import { homeRace, coachRace } from './race.js';
 import { weeklyDrafts } from './weekly.js';
+import { homeCheer } from './cheer.js';
 
 const app = document.getElementById('app');
 let me = null;          // profiles row of the signed-in user
@@ -336,6 +337,7 @@ async function renderHome(root) {
     h('div.hero', h('div', h('h1', `Hoş geldin, ${me.display_name.split(' ')[0]}`), h('p.muted', me.role === 'coach' ? 'Öğrencilerin ve ödevler Antrenör bölümünde.' : 'Bugün ne çalışmak istersin?')),
       me.role === 'coach' ? h('div.hero-actions', h('button.btn.primary', { onclick: () => go('teacher') }, 'Öğrencilerim')) : null),
     annHost,
+    me.role === 'student' ? homeCheer(me, go) : null,
     contHost,
     me.role === 'coach' ? coachOnline(Object.fromEntries(MODULES.map((m) => [m.id, m.id === 'teacher' ? 'Antrenör' : m.title]))) : null,
     me.role === 'coach' ? coachToday(me, go) : null,
@@ -442,13 +444,14 @@ async function renderAssignments(host, contHost) {
 // Home: one-time invitation to turn on notifications on this device.
 function pushCard() {
   const host = h('div');
-  if (localStorage.getItem('koroglu-bildirim-kapat')) return host;
+  const later = Number(localStorage.getItem('koroglu-bildirim-kapat')) || 0; // "Şimdi değil": ask again after a week
+  if (Date.now() - later < 7 * 86400e3) return host;
   pushState().then((st) => {
     if (st !== 'off') return;
     host.append(h('div.panel.push-card', h('div', h('b', '🔔 Bildirimleri aç'),
       h('div.muted.small', me.role === 'student' ? 'Yeni ödev, ders iptali ve ders raporu gelince telefonuna haber gelsin.' : 'Bu cihazda bildirim almak için.')),
       h('div.row-btns', h('button.btn.small.primary', { onclick: async () => { try { await enablePush(); toast('Bildirimler açıldı', 'ok'); host.remove(); } catch (e) { toast(e.message, 'error'); } } }, 'Aç'),
-        h('button.btn.small.ghost', { onclick: () => { localStorage.setItem('koroglu-bildirim-kapat', '1'); host.remove(); } }, 'Şimdi değil'))));
+        h('button.btn.small.ghost', { onclick: () => { localStorage.setItem('koroglu-bildirim-kapat', String(Date.now())); host.remove(); } }, 'Şimdi değil'))));
   }).catch(() => {});
   return host;
 }

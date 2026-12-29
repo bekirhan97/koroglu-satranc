@@ -896,6 +896,22 @@ step('haftalık ödev taslakları: gözden geçir, düzenle, atla, gönder, öğ
   await w.context().close();
   MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('hafta.'));
 }
+step('otomatik not: seri, Tamam deyince gider ve geri gelmez; dönen öğrenciye hoş geldin');
+{
+  const need = (ok, what) => { if (!ok) errors.push('OTOMATİK NOT: ' + what); };
+  const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+  const key = (n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
+  const add = (u, name, offs) => { const id = MOCK.addUser(u, 'testsifre123', { role: 'student', display_name: name, coach_id: MOCK.db.profiles[0].id, group_name: null }); MOCK.db.kv.push({ user_id: id, key: 'activity', value: { days: Object.fromEntries(offs.map((n) => [key(n), { puzzles: 6 }])) } }); };
+  add('not.seri', 'Notlu Seri', [-1, -2, -3, -4, -5, -6, -7]); add('not.donen', 'Dönen Öğrenci', [-20, -21]);
+  const login = async (u) => { const v = await newPage({ width: 390, height: 844 }); await v.goto(URL); await v.waitForTimeout(1200); await v.fill('input[placeholder="Kullanıcı adı"]', u); await v.fill('input[placeholder="Şifre"]', 'testsifre123'); await v.click('button:has-text("Giriş yap")'); await v.waitForSelector('.home', { timeout: 20000 }); await v.waitForTimeout(2500); return v; };
+  const v = await login('not.seri'); const text = async (pg) => (await pg.locator('.cheer-card').textContent().catch(() => 'yok')).replace(/\s+/g, ' ');
+  console.log('  seri:', await text(v)); need(/7 gün üst üste!/.test(await text(v)), 'seri notu'); await v.locator('.cheer-card').screenshot({ path: `${OUT}/60-not-seri.png` });
+  while (await v.locator('.cheer-card').count()) { await v.click('.cheer-card button:has-text("Tamam")'); await v.waitForTimeout(400); }
+  await v.waitForTimeout(1500); await v.reload(); await v.waitForSelector('.home', { timeout: 20000 }); await v.waitForTimeout(2500); need(!(await v.locator('.cheer-card').count()), 'Tamam denen not geri gelmemeli'); await v.context().close();
+  const w = await login('not.donen'); console.log('  dönen:', await text(w)); need(/Tekrar hoş geldin Dönen!/.test(await text(w)), 'hoş geldin notu'); await w.locator('.cheer-card').screenshot({ path: `${OUT}/61-not-donen.png` });
+  await w.click('.cheer-card button.primary'); await w.waitForSelector('.pz-host', { timeout: 60000 }); console.log('  bulmacaya gitti: true'); await w.context().close();
+  MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('not.'));
+}
 step('bildirim tetikleri');
 const kinds = MOCK.pushes.filter((b) => b.action === 'gonder').map((b) => b.title + ' → ' + b.ids.length);
 console.log('  gönderilen bildirimler:', kinds.join(' | '));

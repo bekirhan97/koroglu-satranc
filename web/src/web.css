@@ -569,3 +569,10 @@ button.chip.link-missing { cursor: pointer; background: #fff7e6; border-color: #
 .wk-set { margin-bottom: 8px; }
 .wk-edit .form-l { margin-top: 12px; }
 @media (max-width: 520px) { .wk-top .row-btns { width: 100%; } .wk-top .row-btns .btn { flex: 1; } .wk-edit .theme-row { flex-wrap: wrap; } }
+
+/* ---------- 💬 Sana not (cheer.js) ---------- */
+.cheer-card { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; border-color: var(--gold); background: #fffaf0; }
+.cheer-icon { font-size: 30px; line-height: 1; }
+.cheer-main { flex: 1; min-width: 200px; }
+.cheer-title { font-size: 17px; }
+@media (max-width: 520px) { .cheer-card .row-btns { width: 100%; } .cheer-card .row-btns .btn { flex: 1; } }
