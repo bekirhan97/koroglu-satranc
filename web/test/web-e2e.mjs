@@ -3,6 +3,7 @@
 import { Chess as ChessJs } from 'chess.js';
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { createMock } from './mock-supa.mjs';
 const MOCK = process.env.REAL ? null : createMock();
 if (MOCK) MOCK.addUser('test.antrenor', 'testsifre123', { role: 'coach', display_name: 'Test Antrenör' });
@@ -688,6 +689,72 @@ step('turnuva maçları: öğrenci maç girer, analiz, hoca PGN aktarır + yorum
   const [dl] = await Promise.all([c.waitForEvent('download', { timeout: 30000 }), c.click('button:has-text("yedeğini indir")')]);
   const bpath = await dl.path(); const bk = JSON.parse(fs.readFileSync(bpath, 'utf8'));
   console.log('  yedek:', dl.suggestedFilename(), '· tablolar:', Object.keys(bk.tables).length, '· maç:', (bk.tables.tournament_games || []).length, '· profil:', (bk.tables.profiles || []).length);
+}
+step('Bugünkü antrenmanın (öğrenci) + Bugün kartı ve Derse katıl → yoklama önerisi (antrenör)');
+{
+  const stu = MOCK.db.profiles.find((x) => x.username === studentUser);
+  const coachId = MOCK.db.profiles[0].id;
+  const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+  const today = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  const st = new Date(Math.max(d.getTime() - 10 * 60e3, new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()));
+  const lessonId = crypto.randomUUID();
+  MOCK.db.sessions.push({ id: lessonId, academy_id: coachId, class_id: null, date: today, start_time: `${p2(st.getHours())}:${p2(st.getMinutes())}:00`, duration_min: 60, title: 'Bugünkü ders (test)',
+    location: 'https://meet.google.com/abc-defg-hij', coach_ids: [coachId], student_ids: [stu.id], makeup: false, status: 'planned', note: null });
+  const q = await newPage({ width: 390, height: 844 });
+  await q.goto(URL); await q.waitForTimeout(1200);
+  await q.fill('input[placeholder="Kullanıcı adı"]', studentUser); await q.fill('input[placeholder="Şifre"]', studentPass); await q.click('button:has-text("Giriş yap")');
+  await q.waitForSelector('.home', { timeout: 20000 }); await q.waitForSelector('.plan-card', { timeout: 15000 }).catch(() => {});
+  console.log('  plan:', (await q.locator('.plan-card').textContent().catch(() => 'yok')).replace(/\s+/g, ' ').slice(0, 260));
+  console.log('  maddeler:', (await q.locator('.plan-item .pi-label').allTextContents()).join(', '));
+  await q.locator('.plan-card').scrollIntoViewIfNeeded().catch(() => {});
+  await shot(q, '50-plan-telefon');
+  const plan = await q.evaluate(async () => window.api.read('plan', {}));
+  console.log('  kayıtlı plan:', JSON.stringify(Object.values(plan.days || {})[0]).slice(0, 200));
+  if (await q.locator('.plan-item:has-text("Strateji")').count()) {
+    await q.click('.plan-item:has-text("Strateji")'); await q.waitForTimeout(2500);
+    console.log('  strateji açıldı:', await q.locator('.egp .st-choice').count(), 'seçenek · geri:', await q.locator('.egp-back').first().textContent());
+    await shot(q, '51-plan-strateji');
+    await q.click('.st-choice >> nth=0'); await q.waitForTimeout(600);
+    await q.locator('.egp-back').first().click(); await q.waitForTimeout(1500);
+  }
+  if (await q.locator('.plan-item:has-text("Oyunsonu")').count()) {
+    await q.click('.plan-item:has-text("Oyunsonu")'); await q.waitForTimeout(3000);
+    console.log('  oyunsonu açıldı:', await q.locator('.egp cg-board').count(), '· başlık:', await q.locator('.egp-title').textContent().catch(() => 'yok'));
+    await q.locator('.egp-back').first().click(); await q.waitForTimeout(1500);
+  }
+  if (await q.locator('.plan-item:has-text("Tahmin Et")').count()) {
+    await q.click('.plan-item:has-text("Tahmin Et")'); await q.waitForTimeout(3000);
+    console.log('  Tahmin Et açıldı:', await q.locator('.tab.active').first().textContent().catch(() => 'yok'));
+    await nav(q, 'Ana Sayfa'); await q.waitForTimeout(1500);
+  }
+  await q.click('.plan-item:has-text("Bulmaca") >> nth=0'); await q.waitForTimeout(2500);
+  console.log('  bulmaca açıldı:', await q.locator('.pz-host').count());
+  await nav(q, 'Ana Sayfa'); await q.waitForTimeout(1500);
+  console.log('  sonraki ders (bugün):', (await q.locator('.next-lesson').textContent().catch(() => 'yok')).replace(/\s+/g, ' '));
+  const [pop] = await Promise.all([q.context().waitForEvent('page', { timeout: 5000 }).catch(() => null), q.click('.next-lesson a.join-btn')]);
+  if (pop) await pop.close().catch(() => {});
+  await q.waitForTimeout(1500);
+  console.log('  derse katıl kaydı:', JSON.stringify(MOCK.db.lesson_joins.map((j) => [j.lesson_key === lessonId, j.date === today])));
+  await q.waitForTimeout(6000);
+  const rep = MOCK.db.reports.find((r) => r.student_id === stu.id);
+  console.log('  raporda plan:', JSON.stringify(rep && rep.report.plan && rep.report.plan.days[today]));
+  await q.setViewportSize({ width: 1280, height: 900 }); await nav(q, 'Ana Sayfa'); await q.waitForTimeout(2000);
+  await q.locator('.plan-card').scrollIntoViewIfNeeded().catch(() => {});
+  await shot(q, '52-plan-masaustu');
+  await q.context().close();
+  await nav(c, 'Ana Sayfa'); await c.waitForTimeout(1000);
+  await c.evaluate(() => window.webHooks && window.webHooks.syncReports && window.webHooks.syncReports());
+  await nav(c, 'Program'); await c.waitForTimeout(800); await nav(c, 'Ana Sayfa'); await c.waitForSelector('.today-panel', { timeout: 10000 }).catch(() => {});
+  await c.waitForTimeout(1500);
+  console.log('  Bugün kartı:', (await c.locator('.today-panel').textContent().catch(() => 'yok')).replace(/\s+/g, ' ').slice(0, 400));
+  await shot(c, '53-bugun-antrenor');
+  await c.click('.td-lesson:has-text("Bugünkü ders")'); await c.waitForTimeout(1500);
+  console.log('  öneri:', await c.locator('.modal .att-hint').textContent().catch(() => 'yok'), '· işaretli:', await c.locator('.modal .att-btn.geldi.on').count());
+  await shot(c, '54-yoklama-onerisi');
+  await c.click('.modal button:has-text("Kaydet")'); await c.waitForTimeout(1500);
+  console.log('  yoklama kaydedildi:', JSON.stringify(MOCK.db.attendance.filter((a) => a.session_id === lessonId).map((a) => a.status)));
+  await c.waitForTimeout(1500);
+  console.log('  kart sonra:', (await c.locator('.td-lesson:has-text("Bugünkü ders")').textContent().catch(() => 'yok')).replace(/\s+/g, ' '));
 }
 step('bildirim tetikleri');
 const kinds = MOCK.pushes.filter((b) => b.action === 'gonder').map((b) => b.title + ' → ' + b.ids.length);

@@ -302,7 +302,7 @@ export default {
         setTabs('lessons');
         const ls = opts.lessons;
         const first = ls.find((l) => !progress.get(l.id)) || ls[0];
-        open(first, ls, opts.onDone || (() => showHome()), opts.onDone ? 'Ödevlere dön' : 'Bölümler');
+        open(first, ls, opts.onDone || (() => showHome()), opts.crumb || (opts.onDone ? 'Ödevlere dön' : 'Bölümler'));
       });
     } else showHome();
     return { unmount() { swap(null); } };

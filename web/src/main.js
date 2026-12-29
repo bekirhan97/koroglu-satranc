@@ -39,6 +39,8 @@ import { accountsHooks, syncReports, fetchLeaderboard, leaderboardView } from '.
 import brandLogo from '../../src/renderer/assets/brand.png';
 import { installCard } from './install.js';
 import { startPresence, coachOnline } from './online.js';
+import { planCard, planSummary, planEndgames, planStrategy, planGame } from './plan.js';
+import { coachToday } from './today.js';
 
 const app = document.getElementById('app');
 let me = null;          // profiles row of the signed-in user
@@ -188,6 +190,7 @@ async function sendReport() {
   try {
     const r = await buildReport();
     r.lichess = await lichessSummary().catch(() => null);
+    if (me.role === 'student') r.plan = await planSummary().catch(() => null);
     const { error } = await supa.from('reports').upsert({ student_id: me.id, report: r, updated_at: new Date().toISOString() });
     if (error) console.error('Rapor gönderilemedi', error);
   } catch (e) { console.error(e); }
@@ -251,6 +254,22 @@ function go(id) {
   if (id === 'puzzles:mine') {
     activeId = 'puzzles'; layout(content);
     mounted = puzzles.mount(content, { go, tab: 'mine' });
+    return;
+  }
+  if (id === 'puzzles:review') {
+    activeId = 'puzzles'; layout(content);
+    mounted = puzzles.mount(content, { go, tab: 'review' });
+    return;
+  }
+  if (id.startsWith('plan:')) {
+    // today's plan ("Bugünkü antrenmanın"): straight into the planned positions / questions / game
+    const back = () => go('home');
+    const kind = id.slice(5);
+    activeId = kind === 'endgames' ? 'oyunsonu' : kind === 'strategy' ? 'strateji' : 'gtm'; layout(content);
+    const open = kind === 'endgames' ? planEndgames().then((lessons) => endgame.mount(content, { go, lessons, onDone: back, crumb: 'Ana sayfa' }))
+      : kind === 'strategy' ? planStrategy().then((items) => strategy.mount(content, { go, items, onDone: back, crumb: 'Ana sayfa' }))
+        : planGame().then((gameId) => gtm.mount(content, { go, start: gameId }));
+    open.then((r) => { if (window.__activePage === id) mounted = r; else if (r && r.unmount) r.unmount(); }).catch((e) => { console.error(e); toast('Açılamadı: ' + e.message, 'error'); });
     return;
   }
   if (id.startsWith('puzzles:theme:')) {
@@ -317,6 +336,7 @@ async function renderHome(root) {
     annHost,
     contHost,
     me.role === 'coach' ? coachOnline(Object.fromEntries(MODULES.map((m) => [m.id, m.id === 'teacher' ? 'Antrenör' : m.title]))) : null,
+    me.role === 'coach' ? coachToday(me, go) : null,
     me.role === 'coach' ? coachAlerts(me, go) : null,
     me.role === 'student' ? homeLessonReport(go) : null,
     me.role === 'student' ? homeNextLesson(go) : null,
@@ -356,6 +376,8 @@ function renderToday(host) {
   const st = streak(activity.days, goal);
   const fire = h('div.streak' + (st.todayDone ? '.done' : ''), h('div.streak-n', st.current), h('div.streak-l', 'günlük seri'),
     h('div.muted.small', st.todayDone ? 'Bugün tamam ✓' : st.current ? 'Seriyi bugün de sürdür' : 'Bugün başla'));
+  // "Bugünkü antrenmanın": the personal daily plan (the teacher's goal is part of it)
+  if (me.role === 'student') { clear(host).append(fire, planCard(go)); return; }
   const goalBox = gp
     ? h('div.goal-box', h('div.goal-title', gp.met ? '🎯 Bugünün hedefi tamamlandı!' : '🎯 Bugünün hedefi', goal.from === 'teacher' ? h('span.muted.small', ` · ${goal.teacher || 'antrenör'} belirledi`) : null),
       gp.items.map((i) => h('div.goal-item' + (i.done >= i.target ? '.met' : ''),

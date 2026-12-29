@@ -93,7 +93,7 @@ function playItem(root, item, nav) {
       arrow(c, 'red');
       say('Bu plan değil. Tekrar dene.', 'bad');
       clear(explain).append(h('div.st-why.bad', h('b', c.san + ': '), c.why));
-      setTimeout(() => { if (!st.over) { board.setPosition(item.fen, { interactive: true }); arrow(c, 'red'); } }, 900);
+      setTimeout(() => { if (!st.over && !st.gone) { board.setPosition(item.fen, { interactive: true }); arrow(c, 'red'); } }, 900);
       drawChoices();
       return;
     }
@@ -127,7 +127,7 @@ function playItem(root, item, nav) {
       board.setPosition(c.fen(), { lastMove: u });
     }, 900);
   }
-  function destroy() { clearInterval(timer); board.destroy(); }
+  function destroy() { st.gone = true; clearInterval(timer); board.destroy(); }
   board.setPosition(item.fen, { interactive: true });
   say('Sıra sende: doğru planı seç.');
   drawChoices();
@@ -207,7 +207,15 @@ export default {
       swap(playItem(body, x, { list, index, crumb, onBack: back, onGo: (k) => open(list[k], list, back, crumb) }));
     }
 
-    showHome();
+    // opened with a list (today's plan): straight into the first unanswered question
+    if (opts.items && opts.items.length) {
+      progress.load().then(() => {
+        setTabs('list');
+        const ls = opts.items;
+        const first = ls.find((x) => !done(x)) || ls[0];
+        open(first, ls, opts.onDone || (() => showHome()), opts.crumb || 'Strateji');
+      });
+    } else showHome();
     return { unmount() { swap(null); } };
   },
 };

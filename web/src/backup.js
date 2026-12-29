@@ -5,7 +5,7 @@ import { h, toast } from '../../src/renderer/core/dom.js';
 
 const TABLES = ['profiles', 'student_coaches', 'kv', 'reports', 'assignments', 'assignment_targets', 'announcements', 'videos',
   'classes', 'class_members', 'sessions', 'attendance', 'session_notes', 'session_reads', 'scores', 'lichess_accounts',
-  'endgame_positions', 'opponents', 'tournament_games', 'game_comments', 'presence'];
+  'endgame_positions', 'opponents', 'tournament_games', 'game_comments', 'presence', 'lesson_joins'];
 const LAST = 'koroglu-son-yedek';
 
 async function readAll(table) {
