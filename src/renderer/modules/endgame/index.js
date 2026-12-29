@@ -40,6 +40,10 @@ export function playLesson(root, lesson, nav = {}) {
   const engine = api.analyse ? (req, pr) => api.analyse(req, pr) : null;
   const st = { fen: startFen, history: [], mistakes: 0, hints: 0, moves: 0, par: null, over: false, startCp: null, practical: false };
   const san = [];
+  // Every student action (move, undo, restart, leaving) starts a new turn; a reply still on its way for an
+  // older turn is dropped instead of being played in the wrong position.
+  let turnNo = 0;
+  const newTurn = () => { const t = ++turnNo; return () => t !== turnNo; };
   const status = h('div.egp-status');
   const meta = h('div.egp-meta');
   const movesEl = h('div.egp-moves');
@@ -71,12 +75,14 @@ export function playLesson(root, lesson, nav = {}) {
   function go(k) { destroy(); nav.onGo(k); }
 
   async function begin() {
+    const stale = newTurn();
     st.fen = startFen; st.history = []; st.mistakes = 0; st.hints = 0; st.moves = 0; st.over = false; st.lastMove = null; san.length = 0; showMoves();
     clear(doneBox); actions.style.display = '';
     board.setArrows([]);
     board.setPosition(startFen, { interactive: false });
     say('Konum hazırlanıyor…');
     const p0 = await probe(startFen, { engine });
+    if (stale()) return;
     st.practical = !p0 || p0.source !== 'tablebase';
     if (p0 && p0.source === 'tablebase' && lesson.goal === 'mate' && p0.dtm && !lesson.oppFirst) st.par = Math.ceil(p0.dtm * 1.3) + 2;
     if (p0 && p0.source === 'engine') st.startCp = lesson.oppFirst ? -p0.cp : p0.cp;
@@ -95,6 +101,7 @@ export function playLesson(root, lesson, nav = {}) {
 
   async function onStudentMove(m) {
     if (st.over) return;
+    const stale = newTurn();
     board.setArrows([]);
     st.history.push({ fen: st.fen, san: san.length, lastMove: st.lastMove, moves: st.moves });
     st.fen = m.fenAfter; st.lastMove = m.uci; st.moves++;
@@ -105,6 +112,7 @@ export function playLesson(root, lesson, nav = {}) {
     if (gs === 'insufficient') return lesson.goal === 'draw' ? finish(true, 'Mat edecek taş kalmadı: beraberlik!') : mistake('Mat edecek taş kalmadı.');
     say('Rakip düşünüyor…');
     const p = await probe(st.fen, { engine });
+    if (stale()) return;
     const promoted = m.uci.length === 5;
     if (p && p.source === 'tablebase') {
       const mine = p.result === 'loss' ? 'win' : p.result === 'win' ? 'loss' : 'draw';
@@ -130,9 +138,12 @@ export function playLesson(root, lesson, nav = {}) {
   }
 
   async function opponentMove(pre) {
+    const t = turnNo;
     const p = pre || (await probe(st.fen, { engine }));
+    if (t !== turnNo) return;
     if (!p || !p.best.length) { say('Rakibin hamlesi bulunamadı (bağlantı?).', 'bad'); board.setPosition(st.fen, { interactive: false }); return; }
     await new Promise((r) => setTimeout(r, 350));
+    if (t !== turnNo) return;
     const mv = p.best[0];
     const c = new Chess(st.fen);
     const res = c.move({ from: mv.uci.slice(0, 2), to: mv.uci.slice(2, 4), promotion: mv.uci[4] || undefined });
@@ -146,13 +157,15 @@ export function playLesson(root, lesson, nav = {}) {
 
   function mistake(text) {
     st.mistakes++;
+    const t = turnNo;
     say(text + ' Hamlen geri alınıyor…', 'bad');
     board.setPosition(st.fen, { interactive: false, lastMove: st.lastMove });
-    setTimeout(() => { if (!st.over) { undo(true); say(text + ' Başka bir hamle dene.', 'bad'); } }, 1400);
+    setTimeout(() => { if (!st.over && t === turnNo) { undo(true); say(text + ' Başka bir hamle dene.', 'bad'); } }, 1400);
   }
 
   function undo(silent) {
     if (!st.history.length) return;
+    newTurn();
     const prev = st.history.pop();
     st.fen = prev.fen; st.lastMove = prev.lastMove; st.moves = prev.moves; san.length = prev.san; showMoves();
     st.over = false; clear(doneBox); actions.style.display = '';
@@ -162,9 +175,11 @@ export function playLesson(root, lesson, nav = {}) {
   }
 
   async function hint() {
-    if (st.over) return;
+    if (st.over || st.fen.split(' ')[1] !== student) return; // not while the opponent is thinking
+    const fen = st.fen;
     say('İpucu hazırlanıyor…');
-    const p = await probe(st.fen, { engine });
+    const p = await probe(fen, { engine });
+    if (st.over || st.fen !== fen) return;
     if (!p || !p.best.length) { toast('İpucu şu an alınamadı', 'error'); return; }
     st.hints++;
     const u = p.best[0].uci;
@@ -187,7 +202,7 @@ export function playLesson(root, lesson, nav = {}) {
         nav.list && i < nav.list.length - 1 ? h('button.btn.small.primary', { onclick: () => go(i + 1) }, 'Sonraki konum ▸') : nav.onBack ? h('button.btn.small.primary', { onclick: () => { destroy(); nav.onBack(); } }, 'Listeye dön') : null)));
   }
 
-  function destroy() { board.destroy(); }
+  function destroy() { newTurn(); board.destroy(); }
   begin();
   return { destroy };
 }

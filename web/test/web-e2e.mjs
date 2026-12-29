@@ -523,6 +523,45 @@ console.log('  ilerleme:', (await e.locator('.eg-hero').textContent().catch(() =
 await e.click('.tab:has-text("Bulmacalar")'); await e.waitForTimeout(500);
 await e.click('.eg-tile:has-text("Kale oyunsonu")'); await e.waitForTimeout(4000);
 console.log('  kale oyunsonu bulmacası:', await e.locator('.pz-bar select').first().inputValue().catch(() => 'yok'));
+step('bekleyen işlem: çözüm oynarken İpucu, rakip düşünürken Geri al, terfi penceresi açıkken Geri al');
+{
+  const before = errors.length;
+  const k = await newPage();
+  await k.goto(URL); await k.waitForTimeout(1500);
+  await k.fill('input[placeholder="Kullanıcı adı"]', studentUser); await k.fill('input[placeholder="Şifre"]', studentPass);
+  await k.click('button:has-text("Giriş yap")'); await k.waitForSelector('.home', { timeout: 20000 });
+  await nav(k, 'Bulmacalar'); await k.waitForSelector('.pz-host button:has-text("Çözümü göster")', { timeout: 60000 }); await k.waitForTimeout(1200);
+  await k.evaluate(() => { // press "İpucu" all the way through the solution, as an impatient student does
+    const btn = (t) => [...document.querySelectorAll('.pz-host button')].find((b) => b.textContent === t);
+    btn('Çözümü göster').click();
+    const iv = setInterval(() => { const b = btn('İpucu'); if (b) b.click(); else clearInterval(iv); }, 60);
+  });
+  await k.waitForSelector('.pz-host button:has-text("Tekrar dene")', { timeout: 30000 });
+  console.log('  çözüm bitti:', await k.locator('.pz-title').textContent());
+  // slow opponent: replies come 1.5 s later
+  await k.route('https://tablebase.lichess.ovh/**', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.fallback(); });
+  await nav(k, 'Oyunsonu'); await k.click('.eg-tile:has-text("Fil oyunsonları") >> nth=0'); await k.click('#egc-eg-v275');
+  await k.waitForSelector('.egp-status:has-text("Sıra sende")', { timeout: 15000 });
+  const moves = () => k.locator('.egp-moves .mv').count();
+  const status = () => k.locator('.egp-status').textContent();
+  const need = (ok, what) => { if (!ok) errors.push('BEKLEYEN İŞLEM: ' + what); };
+  await play(k, 'e4d3', true); await k.waitForTimeout(300);
+  await k.click('.egp-act:has-text("Geri al")'); await k.waitForTimeout(2800);
+  console.log('  geri aldıktan sonra:', await status(), '· hamle:', await moves()); need(await moves() === 0, 'eski cevap geri alınan konuma oynandı');
+  await play(k, 'e4c2', true); await k.waitForTimeout(300);
+  await k.click('.egp-act:has-text("Geri al")'); await k.waitForTimeout(200);
+  await play(k, 'e4b1', true); await k.waitForTimeout(3500);
+  console.log('  geri al + başka hamle:', await status(), '· hamle:', await moves()); need(await moves() === 2, 'yeni hamleye tek cevap gelmeli');
+  await sq(k, 'f7', true); await k.waitForTimeout(120); await sq(k, 'f8', true); await k.waitForSelector('.promo-btn');
+  await k.click('.egp-act:has-text("Geri al")'); await k.waitForTimeout(300);
+  if (await k.locator('.promo-btn').count()) await k.locator('.promo-btn').first().click();
+  await k.waitForTimeout(2500);
+  console.log('  terfi penceresinde geri al:', await status(), '· hamle:', await moves()); need(await moves() === 0, 'geri alınan konuma terfi oynandı');
+  await play(k, 'e4d3', true); await k.waitForTimeout(3000);
+  console.log('  sonra normal hamle:', await status(), '· hamle:', await moves()); need(await moves() === 2, 'oyun devam etmeli');
+  console.log('  yeni hata:', errors.slice(before).join(' | ') || 'yok');
+  await k.context().close();
+}
 step('bulmaca yüklenemezse (bağlantı yok → Tekrar dene)');
 {
   const f = await newPage();

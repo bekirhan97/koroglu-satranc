@@ -53,6 +53,7 @@ export class Board {
 
   // premove: true (with interactive false) = the opponent is to move and the player may queue a move.
   setPosition(fen, { lastMove, interactive = false, animate = true, premove = false } = {}) {
+    if (this.closePromo && (fen !== this.fen || !interactive)) this.closePromo(); // the move being promoted is gone
     this.fen = fen;
     const c = new Chess(fen);
     const turn = c.turn() === 'w' ? 'white' : 'black';
@@ -76,7 +77,7 @@ export class Board {
 
   setInteractive(on) {
     const turn = this.fen.split(' ')[1] === 'w' ? 'white' : 'black';
-    if (!on) { this.cg.cancelPremove(); this.waitFen = null; }
+    if (!on) { this.cg.cancelPremove(); this.waitFen = null; if (this.closePromo) this.closePromo(); }
     this.cg.set({ movable: { color: on ? turn : undefined, dests: on ? legalDests(this.fen) : new Map() } });
     if (on) this.playPremove();
   }
@@ -115,6 +116,7 @@ export class Board {
     let promotion;
     if (piece && piece.type === 'p' && (dest[1] === '8' || dest[1] === '1')) {
       promotion = await this.askPromotion(piece.color);
+      if (promotion === false) return; // the position changed meanwhile (undo, time out, new puzzle)
       if (!promotion) { this.setPosition(this.fen, { interactive: true, animate: false }); return; }
     }
     const before = this.fen;
@@ -131,10 +133,11 @@ export class Board {
 
   askPromotion(color) {
     return new Promise((resolve) => {
-      const pick = (p) => { box.remove(); resolve(p); };
+      const pick = (p) => { this.closePromo = null; box.remove(); resolve(p); };
       const box = h('div.promo-overlay', { onclick: (e) => { if (e.target === box) pick(null); } },
         h('div.promo-box.cg-wrap', PROMO.map((p) =>
           h('button.promo-btn', { onclick: () => pick(p) }, h('piece.' + (color === 'w' ? 'white' : 'black') + '.' + PIECE_NAME[p])))));
+      this.closePromo = () => pick(false);
       this.wrap.append(box);
     });
   }

@@ -110,7 +110,9 @@ export class PuzzleSolver {
   }
 
   hint() {
-    if (this.done) return;
+    // only on the solver's own turn: not while the opponent's reply or the solution is being played
+    const fen = this.fens[this.step];
+    if (this.done || this.showing || this.step >= this.p.moves.length || fen.split(' ')[1] !== this.solver) return;
     this.failed = true;
     const u = this.p.moves[this.step];
     this.board.setArrows([{ orig: u.slice(0, 2), brush: 'green' }]);
@@ -118,8 +120,11 @@ export class PuzzleSolver {
   }
 
   showSolution() {
-    if (this.done) return;
+    if (this.done || this.showing) return;
     this.failed = true;
+    this.showing = true;
+    this.timers.forEach(clearTimeout); this.timers = []; // a pending reply / "try again" must not interleave
+    this.board.setArrows([]);
     this.board.setInteractive(false);
     const run = () => {
       if (this.step >= this.p.moves.length) return this.finish();
@@ -164,7 +169,7 @@ export class PuzzleSolver {
 
   retry() {
     // Replay for practice (does not change rating again)
-    this.done = false; this.failed = false; this.step = 0;
+    this.done = false; this.failed = false; this.showing = false; this.step = 0;
     this.onFinish = () => 0; this.rated = false;
     clear(this.solutionHost);
     this.renderButtons(); this.renderInfo();
