@@ -13,14 +13,16 @@ import { odata, repSummary } from '../../src/renderer/modules/openings/data.js';
 import { attemptsOf, activeAttempt } from '../../src/renderer/modules/gtm/session.js';
 import { importPgnTexts } from '../../src/renderer/modules/gtm/list.js';
 import { loadStrategy, progress as stProgress } from './strategy.js';
-import { buildPlan, planProgress, minutesLeft, planReport, levelOf, PLAN_VERSION, UNIT } from './plan-core.js';
+import { startSession } from './session.js';
+import { addDays } from './race-core.js';
+import { buildPlan, BREAK_DAYS, planProgress, minutesLeft, planReport, levelOf, PLAN_VERSION, UNIT } from './plan-core.js';
 
 const api = window.api;
 const KEY = 'plan';
 
-const META = {
+export const META = {
   reviews: ['🔁', 'Tekrar', () => 'Daha önce kaçırdığın bulmacalar yeniden'],
-  puzzles: ['🧩', 'Bulmaca', (it) => (it.weak && it.weak.length ? 'Zayıf temaların: ' + it.weak.map(themeName).join(', ') : 'Puanlı antrenman')],
+  puzzles: ['🧩', 'Bulmaca', (it) => (homeworkSets() ? 'Önce ödevindeki bulmacalar' : it.weak && it.weak.length ? 'Zayıf temaların: ' + it.weak.map(themeName).join(', ') : 'Puanlı antrenman')],
   endgames: ['♔', 'Oyunsonu', () => 'Seviyene göre sıradaki konumlar'],
   strategy: ['🧭', 'Strateji', () => 'Doğru planı bul'],
   gtm: ['♞', 'Hamleyi Tahmin Et', () => 'Bir usta oyununu ustanın yerine oyna'],
@@ -28,11 +30,22 @@ const META = {
   play: ['♟', 'Pozisyondan Oyna', () => 'Bilgisayara karşı bir oyun'],
 };
 
+// The race's daily number for this student's group (race.js keeps the last known one).
+function raceTarget() { try { return Number(localStorage.getItem('koroglu-yaris-hedef')) === 15 ? 15 : 10; } catch (e) { return 10; } }
+// Studied before, but not in the last days.
+function afterBreak(date) {
+  const active = Object.keys(activity.days).filter((k) => k < date && Object.values(activity.days[k]).some((v) => v > 0)).sort();
+  return active.length > 0 && active[active.length - 1] <= addDays(date, -BREAK_DAYS);
+}
+// The homework to do first: the open one with the nearest due date that still has puzzles / endgames left.
+const openHomework = () => assignments.list.filter((a) => !a.due || a.due > Date.now()).sort((a, b) => (a.due || 9e15) - (b.due || 9e15));
+const homeworkSets = () => openHomework().find((a) => (a.items.sets || []).some((sid) => { const s = pdata.sets.find((x) => x.id === sid), pr = pdata.progress[sid] || {}; return s && s.puzzles.some((q) => !pr[q.id]); })) || null;
+
 async function makePlan(date) {
   await pdata.ensure();
   await assignments.load();
   const rating = store.profile.ratings.puzzles.r;
-  const input = { date, rating, due: dueReviews().length, weak: themeAnalysis(pdata.history, rating).weakest, goal: assignments.goal() };
+  const input = { date, rating, due: dueReviews().length, weak: themeAnalysis(pdata.history, rating).weakest, goal: assignments.goal(), target: raceTarget(), light: afterBreak(date) };
   try {
     const [cur] = await Promise.all([loadCurriculum(), egProgress.load()]);
     input.endgame = { items: cur.lessons, chapters: cur.chapters, isDone: (l) => !!egProgress.get(l.id), level: levelOf(egProgress.data.lessons, lessonById, rating) };
@@ -91,14 +104,17 @@ export function planCard(go) {
     if (!pr.total) { clear(host); return; }
     if (pr.complete && (await markComplete(plan.date))) toast('🎉 Bugünkü antrenmanın tamam! Yarın yeni plan hazır.', 'ok');
     const left = minutesLeft(pr);
+    await pdata.ensure();
+    const started = pr.items.some((i) => i.done);
     clear(host).append(h('div.panel.plan-card' + (pr.complete ? '.complete' : ''),
       h('div.plan-head',
         h('div', h('div.plan-title', pr.complete ? '🎉 Bugünkü antrenmanın tamam!' : '🗓️ Bugünkü antrenmanın'),
           h('div.muted.small', pr.complete ? 'Harika! Yarın sana yeni bir plan hazırlanacak.' : `${pr.met}/${pr.total} tamam` + (left ? ` · kalan ≈ ${left} dk` : '') + ' · sana özel, her gün yenilenir')),
         h('div.plan-ring', { style: { '--p': Math.round(100 * pr.pct) } }, h('span', `%${Math.round(100 * pr.pct)}`))),
+      pr.complete ? null : h('button.btn.primary.plan-start', { onclick: () => startSession(go) }, started ? '▶ Devam et' : plan.light ? '▶ Küçük bir başlangıç yap' : '▶ Bugünü başlat'),
       h('div.plan-items', pr.items.map((it) => {
         const [icon, label, sub] = META[it.k] || ['•', it.k, () => ''];
-        return h('button.plan-item' + (it.met ? '.met' : ''), { onclick: () => go(routeOf(it)) },
+        return h('button.plan-item' + (it.met ? '.met' : ''), { onclick: async () => go(await routeOf(it)) },
           h('span.pi-icon', icon),
           h('span.pi-main', h('span.pi-label', label), h('span.pi-sub', sub(it))),
           h('span.pi-num', `${it.done}/${it.target} ${UNIT[it.k]}`),
@@ -108,8 +124,9 @@ export function planCard(go) {
   return host;
 }
 
-function routeOf(it) {
+export async function routeOf(it) {
   if (it.k === 'reviews') return 'puzzles:review';
+  if (it.k === 'puzzles') { await pdata.ensure(); const a = homeworkSets(); if (a) return 'asg:' + a.id; }
   if (it.k === 'puzzles') return it.weak && it.weak.length ? 'puzzles:theme:__weak' : 'puzzles';
   if (it.k === 'endgames') return 'plan:endgames';
   if (it.k === 'strategy') return 'plan:strategy';
@@ -124,7 +141,10 @@ export async function planEndgames() {
   const plan = await todayPlan();
   const it = plan.items.find((x) => x.k === 'endgames');
   await loadCurriculum();
-  return it ? it.ids.map(lessonById).filter(Boolean) : [];
+  await egProgress.load();
+  const hw = openHomework().flatMap((a) => a.endgames || []).filter((l) => !egProgress.get(l.id)); // homework first
+  const own = it ? it.ids.map(lessonById).filter(Boolean) : [];
+  return [...hw, ...own.filter((l) => !hw.some((x) => x.id === l.id))];
 }
 export async function planStrategy() {
   const plan = await todayPlan();

@@ -85,3 +85,23 @@ test('Yüzde: her madde eşit ağırlıkta', () => {
   const pr = planProgress({ items: [{ k: 'puzzles', target: 10 }, { k: 'gtm', target: 1 }] }, { puzzles: 10 });
   assert.equal(pr.pct, 0.5);
 });
+
+test('Plan v2: bulmaca maddesi yarış gibi yalnız doğruları sayar; eski planlar eskisi gibi', () => {
+  const day = { puzzles: 30, okPuzzles: 6, okReviews: 3, okFast: 12 };
+  assert.equal(planProgress({ v: 2, items: [{ k: 'puzzles', target: 10 }] }, day).items[0].raw, 14); // 6 + 3 + at most 5
+  assert.equal(planProgress({ v: 2, items: [{ k: 'puzzles', target: 10 }] }, { puzzles: 30 }).met, 0);
+  assert.equal(planProgress({ v: 1, items: [{ k: 'puzzles', target: 10 }] }, { puzzles: 30 }).met, 1);
+  assert.equal(buildPlan({ date: '2027-01-20', target: 15 }).items[0].target, 15);
+});
+
+test('Plan: aradan dönene küçük ilk gün; Tahmin Et gününde diğerleri azalır, süre ≈ 20–30 dk', () => {
+  const eg = { items, chapters, isDone: none }, st = { items, chapters, isDone: none };
+  const l = buildPlan({ date: '2027-01-06', rating: 2000, due: 60, light: true, goal: { puzzles: 25, gtmGames: 1 }, endgame: eg, strategy: st, gtm: { next: 'g' }, openings: { due: 9 } });
+  assert.deepEqual(l.items.map((i) => [i.k, i.target]), [['puzzles', 5], ['endgames', 1]]);
+  for (const date of ['2027-01-06', '2027-01-07']) {
+    const p = buildPlan({ date, rating: 2000, due: 60, endgame: eg, strategy: st, gtm: { next: 'g' } });
+    const game = p.items.some((i) => i.k === 'gtm');
+    assert.equal(p.items.find((i) => i.k === 'endgames').target, game ? 1 : 2);
+    const m = minutesLeft(planProgress(p, {})); assert.ok(m >= 20 && m <= 30, `${date}: ${m} dk`);
+  }
+});

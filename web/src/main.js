@@ -44,6 +44,7 @@ import { coachToday } from './today.js';
 import { homeRace, coachRace } from './race.js';
 import { weeklyDrafts } from './weekly.js';
 import { homeCheer } from './cheer.js';
+import { sessionBar, sessionBack, sessionNavigate } from './session.js';
 
 const app = document.getElementById('app');
 let me = null;          // profiles row of the signed-in user
@@ -229,11 +230,12 @@ onSaveState(({ pending, errors }) => {
   saveDot.className = 'save-state' + (errors ? ' err' : '');
 });
 
-function layout(content) { clear(app).append(h('div.shell', nav(), h('main.main', content))); }
+function layout(content) { clear(app).append(h('div.shell', nav(), h('main.main', sessionBar(go), content))); }
 
 function go(id) {
   // Fair play: no engine screens while a Lichess game is running.
   if (live.game && !id.startsWith('lichess')) { toast('Lichess maçın sürüyor. Maç bitince diğer bölümlere geçebilirsin.', 'error'); return; }
+  sessionNavigate(id);
   if (mounted && mounted.unmount) mounted.unmount();
   mounted = null;
   activeId = id;
@@ -266,7 +268,7 @@ function go(id) {
   }
   if (id.startsWith('plan:')) {
     // today's plan ("Bugünkü antrenmanın"): straight into the planned positions / questions / game
-    const back = () => go('home');
+    const back = () => sessionBack(go);
     const kind = id.slice(5);
     activeId = kind === 'endgames' ? 'oyunsonu' : kind === 'strategy' ? 'strateji' : 'gtm'; layout(content);
     const open = kind === 'endgames' ? planEndgames().then((lessons) => endgame.mount(content, { go, lessons, onDone: back, crumb: 'Ana sayfa' }))
@@ -293,7 +295,7 @@ function go(id) {
     const a = assignments.list.find((x) => x.id === id.slice(4));
     if (!a) return renderHome(content);
     activeId = 'puzzles'; layout(content);
-    mounted = puzzles.mount(content, { go, openSets: a.items.sets, onSetDone: () => go(setsLeft(a) ? id : 'home') });
+    mounted = puzzles.mount(content, { go, openSets: a.items.sets, onSetDone: () => (setsLeft(a) ? go(id) : sessionBack(go)) });
     return;
   }
   if (id.startsWith('exam:')) {
@@ -338,6 +340,7 @@ async function renderHome(root) {
       me.role === 'coach' ? h('div.hero-actions', h('button.btn.primary', { onclick: () => go('teacher') }, 'Öğrencilerim')) : null),
     annHost,
     me.role === 'student' ? homeCheer(me, go) : null,
+    me.role === 'student' ? today : null,
     contHost,
     me.role === 'coach' ? coachOnline(Object.fromEntries(MODULES.map((m) => [m.id, m.id === 'teacher' ? 'Antrenör' : m.title]))) : null,
     me.role === 'coach' ? coachToday(me, go) : null,
@@ -348,7 +351,6 @@ async function renderHome(root) {
     me.role === 'student' ? homeNextLesson(go) : null,
     localStorage.getItem('koroglu-kurulum-kapat') ? null : installCard({ onDismiss: () => localStorage.setItem('koroglu-kurulum-kapat', '1') }),
     pushCard(),
-    me.role === 'student' ? today : null,
     me.role === 'student' ? homeRace(go) : null,
     asgHost, lbHost, lichessHost, badgeHost,
     h('div.module-grid', visibleModules().map((m) => h('button.module-card', { onclick: () => go(m.id) },

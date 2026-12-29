@@ -157,7 +157,8 @@ export function themeAnalysis(history, rating, { minN = MIN_N, since = 0 } = {})
     const verdict = p.n < minN ? 'az' : diff <= -150 ? 'zayif' : diff >= 150 ? 'guclu' : 'normal';
     return { theme, n: p.n, ok: p.ok, rate: p.ok / p.n, avgRating: p.rsum / p.n, perf: pr, diff, verdict };
   }).sort((a, b) => (a.verdict === 'az') - (b.verdict === 'az') || a.diff - b.diff);
-  return { rows, total: all.n, weakest: rows.filter((r) => r.verdict === 'zayif').slice(0, 3).map((r) => r.theme) };
+  return { rows, total: all.n, // a theme solved almost perfectly on easy puzzles has a low performance too, but it is not a weakness
+    weakest: rows.filter((r) => r.verdict === 'zayif' && r.rate < 0.65).slice(0, 3).map((r) => r.theme) };
 }
 
 // ---------- PGN puzzle sets ----------

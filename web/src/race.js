@@ -58,7 +58,7 @@ export function homeRace(go) {
   fetchRace().then(({ cur, prev }) => {
     if (!cur) return;
     const mine = cur.teams.find((t) => t.mine);
-    if (mine) target = mine.target;
+    if (mine) { target = mine.target; try { localStorage.setItem('koroglu-yaris-hedef', String(target)); } catch (e) { /* private mode */ } }
     const n = raceCount(activity.day()); seen = { key: dayKey(), n };
     const week = myWeek(activity.days, target, dayKey());
     // on a break or new: say from when the points count for the group

@@ -576,3 +576,13 @@ button.chip.link-missing { cursor: pointer; background: #fff7e6; border-color: #
 .cheer-main { flex: 1; min-width: 200px; }
 .cheer-title { font-size: 17px; }
 @media (max-width: 520px) { .cheer-card .row-btns { width: 100%; } .cheer-card .row-btns .btn { flex: 1; } }
+
+/* ---------- ▶ Bugünü başlat (session.js) ---------- */
+.plan-start { width: 100%; padding: 13px; font-size: 18px; font-weight: 800; }
+.session-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 8px 12px; border: 1px solid var(--gold); border-radius: 10px; background: #fffaf0; min-height: 48px; }
+.session-bar.met { background: #eef7f0; border-color: #cfe6d5; }
+.sb-main { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.sb-track { flex: 1; min-width: 60px; height: 8px; border-radius: 4px; background: #efe9df; }
+.sb-track > span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.session-bar.met .sb-track > span { background: var(--good); }
+.sb-num { font-size: 13px; font-weight: 700; white-space: nowrap; }

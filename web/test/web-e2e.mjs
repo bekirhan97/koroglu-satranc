@@ -912,6 +912,36 @@ step('otomatik not: seri, Tamam deyince gider ve geri gelmez; dönen öğrenciye
   await w.click('.cheer-card button.primary'); await w.waitForSelector('.pz-host', { timeout: 60000 }); console.log('  bulmacaya gitti: true'); await w.context().close();
   MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('not.'));
 }
+step('Bugünü başlat: sırayla götürür, bitince sıradaki, menüden çıkınca durur; ödev önce; aradan dönene küçük plan');
+{
+  const need = (ok, what) => { if (!ok) errors.push('BUGÜNÜ BAŞLAT: ' + what); };
+  const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+  const key = (n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
+  const add = (u, name, days) => { const id = MOCK.addUser(u, 'testsifre123', { role: 'student', display_name: name, coach_id: MOCK.db.profiles[0].id, group_name: null }); MOCK.db.kv.push({ user_id: id, key: 'activity', value: { days } }); return id; };
+  const a = add('gun.bir', 'Günlük Bir', { [key(-1)]: { puzzles: 3 }, [key(0)]: { puzzles: 20, okPuzzles: 9 } }); add('gun.iki', 'Günlük İki', { [key(-9)]: { puzzles: 3 } });
+  const pz = JSON.parse(fs.readFileSync('resources/puzzles.json', 'utf8')); const ex = pz.puzzles[500];
+  MOCK.db.assignments.push({ id: 'gunodev', coach_id: MOCK.db.profiles[0].id, title: 'Gün ödevi', created_at: new Date().toISOString(), package: { format: 'koroglu-paket', v: 1, id: 'gunodev', title: 'Gün ödevi', note: '', due: Date.now() + 3 * 864e5, goal: null, teacher: 'T', createdAt: Date.now(), gtm: { games: [], analysis: {} }, reps: [], links: [], exam: null, videos: [], endgames: [],
+    sets: [{ name: 'Ödev seti', lichess: true, puzzles: [0, 1].map((i) => { const r = pz.puzzles[500 + i]; return { id: r[0], fen: r[1], moves: Array.isArray(r[2]) ? r[2] : String(r[2]).split(' '), rating: r[3], themes: [], firstAuto: true, title: 'x' }; }) }] } });
+  MOCK.db.assignment_targets.push({ assignment_id: 'gunodev', student_id: a });
+  const login = async (u) => { const v = await newPage({ width: 390, height: 844 }); await v.goto(URL); await v.waitForTimeout(1200); await v.fill('input[placeholder="Kullanıcı adı"]', u); await v.fill('input[placeholder="Şifre"]', 'testsifre123'); await v.click('button:has-text("Giriş yap")'); await v.waitForSelector('.plan-start', { timeout: 30000 }); await v.waitForTimeout(1500); return v; };
+  const v = await login('gun.bir'); const bar = async () => (await v.locator('.session-bar').textContent().catch(() => 'yok')).replace(/\s+/g, ' ');
+  const card = (await v.locator('.plan-card').textContent()).replace(/\s+/g, ' '); console.log('  kart:', card.slice(0, 330));
+  need(/9\/10 doğru/.test(card), 'plan yalnız doğruları saymalı'); need(/Devam et/.test(card), 'başlanmış gün: Devam et'); need(/Önce ödevindeki bulmacalar/.test(card), 'ödev önce');
+  await v.locator('.plan-card').screenshot({ path: `${OUT}/62-bugunu-baslat.png` });
+  await v.click('.plan-start'); await v.waitForSelector('.pz-host', { timeout: 60000 }); await v.waitForTimeout(1300); need(/Ödev seti/.test(await v.locator('.pz-bar').textContent()), 'ödev seti açılmalı'); console.log('  çubuk:', await bar());
+  for (let i = 0; i < 12 && !(await v.locator('.pz-host button:has-text("Tekrar dene")').count()); i++) {
+    const m = await v.evaluate(() => { const p = window.__currentPuzzle; return { moves: p.moves, white: (p.fen.split(' ')[1] === 'w') !== !!p.firstAuto, first: p.firstAuto ? 1 : 0 }; });
+    const u = m.moves[m.first + 2 * i]; if (!u) break; await play(v, u, m.white); await v.waitForTimeout(1300);
+  }
+  console.log('  10. doğru:', await bar()); need(/✓ tamam.*Sıradaki: Oyunsonu/.test(await bar()), '10 doğruda sıradaki oyunsonu'); await shot(v, '63-oturum-cubugu');
+  await v.click('.session-bar button'); await v.waitForSelector('.egp', { timeout: 20000 }); await v.waitForTimeout(800); console.log('  sonra:', await bar()); need(/Oyunsonu/.test(await bar()), 'oyunsonu açılmalı');
+  await v.click('.session-bar button:has-text("Geç")'); await v.waitForSelector('.st-choice', { timeout: 20000 }); await v.waitForTimeout(600); console.log('  geçince:', await bar()); need(/Strateji/.test(await bar()) && !/null/.test(await bar()), 'geçince strateji');
+  await v.locator('.egp-back').first().click(); await v.waitForSelector('.plan-start', { timeout: 20000 }); need(!(await v.locator('.session-bar').count()), 'bitirmeden geri = ana sayfa, çubuk yok');
+  await v.click('.plan-start'); await v.waitForSelector('.egp', { timeout: 20000 }); await nav(v, 'Program'); await v.waitForTimeout(800); need(!(await v.locator('.session-bar').count()), 'menüden çıkınca oturum bitmeli');
+  await v.context().close();
+  const w = await login('gun.iki'); const lc = (await w.locator('.plan-card').textContent()).replace(/\s+/g, ' '); console.log('  dönen:', lc.slice(0, 260)); need(/Küçük bir başlangıç yap/.test(lc) && /0\/5 doğru/.test(lc) && !/Strateji/.test(lc), 'aradan dönene küçük plan'); await w.context().close();
+  MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('gun.')); MOCK.db.assignments = MOCK.db.assignments.filter((x) => x.id !== 'gunodev');
+}
 step('bildirim tetikleri');
 const kinds = MOCK.pushes.filter((b) => b.action === 'gonder').map((b) => b.title + ' → ' + b.ids.length);
 console.log('  gönderilen bildirimler:', kinds.join(' | '));
