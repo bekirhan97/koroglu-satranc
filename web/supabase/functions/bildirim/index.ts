@@ -2,6 +2,8 @@
 //   anahtar → { publicKey }                    (girişsiz; VAPID açık anahtarı, ilk çağrıda üretilir)
 //   gonder  → antrenör: { ids, title, body, url, tag } akademideki kullanıcılara gönderir
 //   deneme  → girişli kullanıcı: kendi cihazlarına deneme bildirimi
+//   aksam   → yalnız veritabanındaki zamanlanmış iş (pg_cron, 18.30; x-cron-key): bugün çalışmayana otomatik not.
+//             Kime ne gideceğini SQL seçer (evening_push_claim: günde en çok 1, yalnız 18–21 arası); istekten metin ya da kişi alınmaz.
 // VAPID özel anahtarı yalnızca app_secrets tablosunda (RLS açık, politika yok → yalnızca service role okur).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateVapidKeys, sendPush } from "./webpush.js";
@@ -47,11 +49,11 @@ async function caller(req: Request) {
 
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
-async function deliver(userIds: string[], msg: Record<string, string>) {
+async function deliver(userIds: string[], msg: Record<string, string>, ttl = 86400) {
   if (!userIds.length) return { users: 0, devices: 0, sent: 0 };
   const keys = await vapid();
   const { data: subs } = await admin.from("push_subs").select("endpoint, user_id, p256dh, auth").in("user_id", userIds);
-  const results = await Promise.allSettled((subs ?? []).map((s) => sendPush(s, msg, keys, SUBJECT)));
+  const results = await Promise.allSettled((subs ?? []).map((s) => sendPush(s, msg, keys, SUBJECT, ttl)));
   const gone: string[] = [];
   let sent = 0;
   results.forEach((r, i) => {
@@ -61,6 +63,22 @@ async function deliver(userIds: string[], msg: Record<string, string>) {
   return { users: new Set((subs ?? []).map((s) => s.user_id)).size, devices: (subs ?? []).length, sent };
 }
 
+// Automatic evening notes. A note about "today" must not arrive tomorrow: it expires after 4 hours.
+async function evening(req: Request) {
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "cron").maybeSingle();
+  const key = req.headers.get("x-cron-key") ?? "";
+  if (typeof data?.value !== "string" || data.value.length < 32 || key !== data.value) return fail("Yetkisiz", 403);
+  const { data: list, error } = await admin.rpc("evening_push_claim");
+  if (error) throw new Error(error.message);
+  let sent = 0;
+  for (const n of list ?? []) {
+    const r = await deliver([n.user_id], { title: n.title, body: n.body, url: "#home", tag: "aksam" }, 4 * 3600);
+    sent += r.sent;
+    await admin.from("push_log").update({ sent: r.sent }).eq("user_id", n.user_id).eq("kind", n.kind).is("sent", null);
+  }
+  return json({ students: (list ?? []).length, sent });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return fail("POST bekleniyor", 405);
@@ -68,6 +86,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return fail("Geçersiz istek"); }
   try {
     if (body.action === "anahtar") return json({ publicKey: (await vapid()).publicKey });
+    if (body.action === "aksam") return await evening(req);
     const me = await caller(req);
     if (!me) return fail("Giriş gerekli", 401);
     if (body.action === "deneme") {
