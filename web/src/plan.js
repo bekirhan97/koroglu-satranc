@@ -13,7 +13,7 @@ import { odata, repSummary } from '../../src/renderer/modules/openings/data.js';
 import { attemptsOf, activeAttempt } from '../../src/renderer/modules/gtm/session.js';
 import { importPgnTexts } from '../../src/renderer/modules/gtm/list.js';
 import { loadStrategy, progress as stProgress } from './strategy.js';
-import { buildPlan, planProgress, minutesLeft, planReport, startLevel, PLAN_VERSION, UNIT } from './plan-core.js';
+import { buildPlan, planProgress, minutesLeft, planReport, levelOf, PLAN_VERSION, UNIT } from './plan-core.js';
 
 const api = window.api;
 const KEY = 'plan';
@@ -27,13 +27,6 @@ const META = {
   openings: ['📖', 'Açılış tekrarı', () => 'Repertuvarındaki pozisyonlar'],
   play: ['♟', 'Pozisyondan Oyna', () => 'Bilgisayara karşı bir oyun'],
 };
-
-// Level the student works at: never below the puzzle-rating start, follows the newest finished item upwards.
-function levelOf(done, byId, rating) {
-  let last = null;
-  for (const [id, p] of Object.entries(done || {})) if (p && p.done && byId(id) && (!last || (p.last || p.done) > last.t)) last = { t: p.last || p.done, lv: byId(id).level || 1 };
-  return Math.max(startLevel(rating), last ? last.lv : 1);
-}
 
 async function makePlan(date) {
   await pdata.ensure();

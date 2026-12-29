@@ -558,3 +558,14 @@ button.chip.link-missing { cursor: pointer; background: #fff7e6; border-color: #
 .race-note { margin: -4px 0 12px; }
 .race-help li { margin-bottom: 8px; }
 @media (max-width: 520px) { .race-me { flex-direction: column; align-items: stretch; } .race-day { flex: 1; width: auto; min-width: 30px; } .race-days > .muted { flex-basis: 100%; } }
+
+/* ---------- 📚 Haftalık ödev taslakları (weekly.js) ---------- */
+.wk-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.wk-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.wk-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--bg); color: var(--ink); }
+.wk-row:hover { border-color: var(--gold); }
+.wk-main { flex: 1; min-width: 0; }
+.wk-none { margin-top: 8px; }
+.wk-set { margin-bottom: 8px; }
+.wk-edit .form-l { margin-top: 12px; }
+@media (max-width: 520px) { .wk-top .row-btns { width: 100%; } .wk-top .row-btns .btn { flex: 1; } .wk-edit .theme-row { flex-wrap: wrap; } }

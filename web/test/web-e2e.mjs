@@ -847,6 +847,55 @@ step('grup yarışı: 9 doğrudan 10. doğruya → puan; öğrenci tek tek puanl
   await co.context().close();
   MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('yaris.'));
 }
+step('haftalık ödev taslakları: gözden geçir, düzenle, atla, gönder, öğrenci görür');
+{
+  const need = (ok, what) => { if (!ok) errors.push('HAFTALIK ÖDEV: ' + what); };
+  const coachId = MOCK.db.profiles[0].id;
+  const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+  const key = (n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
+  const addSt = (u, name, days, themes) => { const id = MOCK.addUser(u, 'testsifre123', { role: 'student', display_name: name, coach_id: coachId, group_name: 'Hafta', leaderboard_ok: true });
+    if (days) MOCK.db.reports.push({ student_id: id, updated_at: new Date().toISOString(), report: { format: 'koroglu-rapor', v: 1, student: { id, name }, createdAt: Date.now(), ratings: { puzzles: { r: 1700, rd: 60, history: [] }, gtm: { r: 1500, rd: 350, history: [] } },
+      puzzles: { total: 40, rated: 40, ok: 20, last7: 30, last7ok: 18, themes, weakest: [], reviewDue: 0, reviewTotal: 0, graduated: 0 }, openings: [], gtm: { games: [], played: 0 }, play: { w: 0, d: 0, l: 0, total: 0, recent: [] },
+      activity: { days: days.map((k) => ({ key: k, puzzles: 9 })), streak: { current: 0, best: 0 }, goal: null }, points: { total: 0, by: {} }, assignments: [], badges: {}, exams: {}, videos: {}, endgame: {} } });
+    return id; };
+  const themes = [{ theme: 'fork', n: 12, ok: 4, diff: -200, verdict: 'zayif' }, { theme: 'pin', n: 10, ok: 5, diff: -100, verdict: 'normal' }];
+  const a = addSt('hafta.bir', 'Hafta Bir', [key(-1)], themes), b2 = addSt('hafta.iki', 'Hafta İki', [key(-20)], themes), c3 = addSt('hafta.uc', 'Hafta Üç', [key(-1)], themes); addSt('hafta.dort', 'Hafta Dört', null);
+  const w = await newPage({ width: 390, height: 844 });
+  await w.goto(URL); await w.waitForTimeout(1200);
+  await w.fill('input[placeholder="Kullanıcı adı"]', MOCK.db.profiles[0].username); await w.fill('input[placeholder="Şifre"]', 'testsifre123'); await w.click('button:has-text("Giriş yap")');
+  await w.waitForSelector('.home', { timeout: 20000 }); await w.waitForTimeout(2500);
+  if ([5, 6, 0].includes(d.getDay())) { console.log('  cuma–pazar: taslak kartı yok'); need(!(await w.locator('.wk-panel').count()), 'hafta sonu kart olmamalı'); }
+  else {
+    const before = MOCK.db.assignments.length;
+    const t = async () => (await w.locator('.wk-panel').textContent()).replace(/\s+/g, ' ');
+    await w.click('.wk-panel button:has-text("Gözden geçir")'); await w.waitForTimeout(800);
+    console.log('  kart:', (await t()).slice(0, 420));
+    need(/Hafta BirÇatal \+ Açmaz · 16 bulmaca/.test(await t()), 'normal taslak'); need(/Hafta İkiÇatal · 8 bulmaca[^·]*· 1 oyunsonuhafifara verdi/.test(await t()), 'ara verene hafif taslak'); need(/taslağı yok: .*Hafta/.test(await t()), 'girmeyen öğrenci');
+    await w.locator('.wk-panel').screenshot({ path: `${OUT}/58-haftalik-telefon.png` });
+    await w.click('.wk-row:has-text("Hafta Bir")'); await w.waitForTimeout(500); await shot(w, '59-haftalik-duzenle');
+    await w.fill('.modal textarea', 'Elle yazılmış not'); await w.fill('.modal .wk-set input >> nth=0', '5'); await w.press('.modal .wk-set input >> nth=0', 'Tab');
+    await w.click('.modal button:text-is("Kaydet")'); await w.waitForTimeout(1200); need(/düzenlendi/.test(await t()), 'düzenleme saklanmalı'); need(MOCK.db.assignments.length === before, 'kaydetmek göndermemeli');
+    await w.click('.wk-row:has-text("Hafta Üç")'); await w.waitForTimeout(400); await w.click('.modal button:has-text("Bu hafta verme")'); await w.waitForTimeout(1200); need(!/Hafta Üç/.test(await t()), 'atlanan kalkmalı');
+    await w.click('.wk-panel button.primary'); await w.waitForTimeout(500);
+    for (const x of await w.locator('.modal .pick').all()) if (!/Hafta/.test(await x.textContent())) await x.locator('input').uncheck();
+    await w.click('.modal button:text-is("Gönder")'); await w.waitForFunction(() => !document.querySelector('.wk-status'), null, { timeout: 60000 }); await w.waitForTimeout(1500);
+    const auto = MOCK.db.assignments.filter((x) => x.package.auto); const of = (id) => auto.filter((x) => MOCK.db.assignment_targets.some((q) => q.assignment_id === x.id && q.student_id === id));
+    const p1 = of(a)[0] && of(a)[0].package;
+    console.log('  gönderilen:', auto.map((x) => `${x.title}: ${x.package.sets.map((q) => q.name + ' ' + q.puzzles.length).join(', ')} + ${x.package.endgames.length} oyunsonu`).join(' | '));
+    need(auto.length === 2 && of(a).length === 1 && of(b2).length === 1 && !of(c3).length, 'iki öğrenciye birer ödev'); need(p1 && p1.note === 'Elle yazılmış not' && p1.sets[0].puzzles.length === 5 && !p1.goal, 'düzenlenen içerik gitmeli, günlük hedef olmamalı');
+    await w.reload(); await w.waitForSelector('.home', { timeout: 20000 }); await w.waitForTimeout(2500);
+    need(!(await w.locator('.wk-panel').count()) || !/Hafta (Bir|İki)Ç/.test(await t()), 'gönderilen taslak yenilenince de çıkmamalı');
+    const o = await newPage({ width: 390, height: 844 });
+    await o.goto(URL); await o.waitForTimeout(1200);
+    await o.fill('input[placeholder="Kullanıcı adı"]', 'hafta.bir'); await o.fill('input[placeholder="Şifre"]', 'testsifre123'); await o.click('button:has-text("Giriş yap")');
+    await o.waitForSelector('.asg-panel', { timeout: 20000 });
+    console.log('  öğrenci:', (await o.locator('.asg-panel').textContent()).replace(/\s+/g, ' ').slice(0, 200)); need(/Haftalık ödev ·/.test(await o.locator('.asg-panel').textContent()), 'öğrenci ödevi görmeli');
+    await o.click('.continue-card'); await o.waitForSelector('.pz-host', { timeout: 20000 }); console.log('  açılan set:', (await o.locator('.pz-bar').textContent()).slice(0, 60));
+    await o.context().close();
+  }
+  await w.context().close();
+  MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('hafta.'));
+}
 step('bildirim tetikleri');
 const kinds = MOCK.pushes.filter((b) => b.action === 'gonder').map((b) => b.title + ' → ' + b.ids.length);
 console.log('  gönderilen bildirimler:', kinds.join(' | '));

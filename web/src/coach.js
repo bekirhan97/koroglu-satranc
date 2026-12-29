@@ -150,7 +150,7 @@ export function accountsHooks(me) {
             h('td', h('div.mini-progress', h('span', { style: { width: `${Math.round(100 * (r.pr ? r.pr.pct : 0))}%` } }), h('b', `%${Math.round(100 * (r.pr ? r.pr.pct : 0))}`)))))));
         return h('div.panel.asg-card',
           h('div.asg-card-head',
-            h('div', h('div.asg-title', a.title), h('div.muted.small', [meta.coaches[a.coach_id] ? meta.coaches[a.coach_id].display_name : null, `gönderildi ${fmtDate(a.created_at)}`, due ? `son gün ${fmtDate(due)}` : null, packageSummary(a.package).join(', ')].filter(Boolean).join(' · '))),
+            h('div', h('div.asg-title', a.title, a.package.auto && rows.length === 1 ? ` · ${rows[0].name}` : null), h('div.muted.small', [meta.coaches[a.coach_id] ? meta.coaches[a.coach_id].display_name : null, `gönderildi ${fmtDate(a.created_at)}`, due ? `son gün ${fmtDate(due)}` : null, packageSummary(a.package).join(', ')].filter(Boolean).join(' · '))),
             h('div.asg-counts', h('span.chip.ok', `${done} bitirdi`), h('span.chip', `${half} yarıda`), h('span.chip' + (none ? '.warn' : ''), `${none} başlamadı`))),
           h('div.btn-row',
             h('button.btn.small', { onclick: (e) => { const open = details.style.display === 'none'; details.style.display = open ? '' : 'none'; e.target.textContent = open ? 'Gizle' : `Öğrenciler (${rows.length})`; } }, `Öğrenciler (${rows.length})`),

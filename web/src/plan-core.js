@@ -15,6 +15,13 @@ const dayNumber = (key) => { const [y, m, d] = key.split('-').map(Number); retur
 // First endgame/strategy level for a student who has not chosen one: from the puzzle rating, at most "Orta".
 export const startLevel = (rating) => (rating < 1300 ? 1 : rating < 1600 ? 2 : 3);
 
+// Level the student works at: never below the puzzle-rating start, follows the newest finished item upwards.
+export function levelOf(done, byId, rating) {
+  let last = null;
+  for (const [id, p] of Object.entries(done || {})) if (p && p.done && byId(id) && (!last || (p.last || p.done) > last.t)) last = { t: p.last || p.done, lv: byId(id).level || 1 };
+  return Math.max(startLevel(rating), last ? last.lv : 1);
+}
+
 // n unfinished items at the lowest level ≥ minLevel that still has some (lower levels only when nothing is left above);
 // the starting chapter changes every day so the plan does not stay in one chapter, the order inside a chapter is the curriculum's.
 export function pickNext(items, chapters, isDone, { n, minLevel = 1, day = 0 }) {

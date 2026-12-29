@@ -198,6 +198,7 @@ export function createMock() {
       if (table === 'attendance') rows = rows.filter((a) => a.student_id === uid || isCoach);
       if (table === 'session_notes' || table === 'session_reads') rows = rows.filter((a) => a.student_id === uid || isCoach);
       if (table === 'assignments' && url.searchParams.get('select') && url.searchParams.get('select').includes('assignment_targets')) rows = rows.map((a) => ({ ...a, assignment_targets: db.assignment_targets.filter((t) => t.assignment_id === a.id).map((t) => ({ student_id: t.student_id })) }));
+      if (table === 'assignments' && /auto:package->auto/.test(url.searchParams.get('select') || '')) rows = rows.map((a) => ({ id: a.id, created_at: a.created_at, auto: a.package.auto || null, makeup: a.package.makeup || null, assignment_targets: a.assignment_targets }));
       if (table === 'lichess_accounts') rows = rows.filter((r) => r.user_id === uid || r.coach_id === acad);
       if (table === 'reports') rows = rows.filter((r) => r.student_id === uid || (isCoach && prof(r.student_id) && prof(r.student_id).coach_id === acad));
       if (single) return rows.length ? json(route, 200, rows[0]) : json(route, 406, { code: 'PGRST116', message: 'no rows' });

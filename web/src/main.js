@@ -42,6 +42,7 @@ import { startPresence, coachOnline } from './online.js';
 import { planCard, planSummary, planEndgames, planStrategy, planGame } from './plan.js';
 import { coachToday } from './today.js';
 import { homeRace, coachRace } from './race.js';
+import { weeklyDrafts } from './weekly.js';
 
 const app = document.getElementById('app');
 let me = null;          // profiles row of the signed-in user
@@ -338,6 +339,7 @@ async function renderHome(root) {
     contHost,
     me.role === 'coach' ? coachOnline(Object.fromEntries(MODULES.map((m) => [m.id, m.id === 'teacher' ? 'Antrenör' : m.title]))) : null,
     me.role === 'coach' ? coachToday(me, go) : null,
+    me.role === 'coach' ? weeklyDrafts(me) : null,
     me.role === 'coach' ? coachRace() : null,
     me.role === 'coach' ? coachAlerts(me, go) : null,
     me.role === 'student' ? homeLessonReport(go) : null,
