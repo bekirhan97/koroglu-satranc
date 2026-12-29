@@ -165,7 +165,7 @@ async function run(body, minutes, setActive) {
       step++;
       if (step >= p.moves.length) {
         const bonus = runState.solved(p);
-        activity.add('puzzles');
+        activity.add('puzzles'); activity.add('okFast');
         score.textContent = runState.score;
         hist.prepend(h('span.ok', { title: `${p.rating}` }, '✓'));
         say(bonus ? `+${bonus / 1000} sn!` : '✓', 'good');

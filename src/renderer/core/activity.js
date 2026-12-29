@@ -22,6 +22,7 @@ export const activity = {
   async load() { const a = await api.read('activity', {}); this.days = a.days || {}; this.loaded = true; return this; },
   save() { return api.write('activity', { days: this.days }); },
   // kind: puzzles | reviews | openings | gtmMoves | gtmGames | playGames | endgames | strategy | videos | lichessGames
+  // okPuzzles | okReviews | okFast (Storm/Rush/Streak): correct answers only, counted by the web group race (web/src/race-core.js)
   add(kind, n = 1, t = Date.now()) {
     const k = dayKey(t);
     const d = (this.days[k] = this.days[k] || {});

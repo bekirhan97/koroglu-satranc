@@ -41,6 +41,7 @@ import { installCard } from './install.js';
 import { startPresence, coachOnline } from './online.js';
 import { planCard, planSummary, planEndgames, planStrategy, planGame } from './plan.js';
 import { coachToday } from './today.js';
+import { homeRace, coachRace } from './race.js';
 
 const app = document.getElementById('app');
 let me = null;          // profiles row of the signed-in user
@@ -337,12 +338,14 @@ async function renderHome(root) {
     contHost,
     me.role === 'coach' ? coachOnline(Object.fromEntries(MODULES.map((m) => [m.id, m.id === 'teacher' ? 'Antrenör' : m.title]))) : null,
     me.role === 'coach' ? coachToday(me, go) : null,
+    me.role === 'coach' ? coachRace() : null,
     me.role === 'coach' ? coachAlerts(me, go) : null,
     me.role === 'student' ? homeLessonReport(go) : null,
     me.role === 'student' ? homeNextLesson(go) : null,
     localStorage.getItem('koroglu-kurulum-kapat') ? null : installCard({ onDismiss: () => localStorage.setItem('koroglu-kurulum-kapat', '1') }),
     pushCard(),
     me.role === 'student' ? today : null,
+    me.role === 'student' ? homeRace(go) : null,
     asgHost, lbHost, lichessHost, badgeHost,
     h('div.module-grid', visibleModules().map((m) => h('button.module-card', { onclick: () => go(m.id) },
       h('div.mc-icon', m.icon), h('div.mc-title', m.id === 'teacher' ? 'Antrenör' : m.title),

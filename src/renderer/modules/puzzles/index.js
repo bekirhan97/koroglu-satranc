@@ -217,7 +217,7 @@ export default {
         h('button.btn.small.ghost', { onclick: onDone || showSets }, onDone ? 'Ödevlere dön' : 'Setlere dön'));
       const v = new PuzzleSolver(host, p, {
         rated: false, header,
-        onFinish: ({ ok, ms }) => { if (!pr['~' + p.id]) pr['~' + p.id] = ok ? 'ok' : 'fail'; pr[p.id] = ok ? 'ok' : 'fail'; pdata.saveProgress(); recordResult({ ...p, id: `${set.id}:${p.id}` }, { ok, ms, rated: false }); return 0; },
+        onFinish: ({ ok, ms }) => { const again = !!pr['~' + p.id]; if (!again) pr['~' + p.id] = ok ? 'ok' : 'fail'; pr[p.id] = ok ? 'ok' : 'fail'; pdata.saveProgress(); recordResult({ ...p, id: `${set.id}:${p.id}` }, { ok, ms, rated: false, again }); return 0; },
         onNext: () => solveSet(set, mode, onDone),
         nextLabel: queue.length > 1 ? 'Sonraki ▸' : 'Bitir',
       });

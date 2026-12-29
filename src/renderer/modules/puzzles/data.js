@@ -75,7 +75,8 @@ export function pickFrom(db, { target, theme, themes, seen, random = Math.random
   return null;
 }
 
-export function recordResult(puzzle, { ok, ms, rated }) {
+// again: solved before (a set opened a second time) — logged, but not a new correct answer for the group race
+export function recordResult(puzzle, { ok, ms, rated, again = false }) {
   let delta = 0;
   const pr = store.profile.ratings.puzzles;
   if (rated && puzzle.rating) {
@@ -89,6 +90,7 @@ export function recordResult(puzzle, { ok, ms, rated }) {
   if (puzzle.src === 'lichess') pdata.seen.add(puzzle.id);
   pdata.saveHistory();
   activity.add('puzzles');
+  if (ok && !again) activity.add('okPuzzles');
   if (!ok) addToReview(puzzle);
   return delta;
 }
@@ -126,6 +128,7 @@ export function gradeReview(key, correct, now = Date.now()) {
   if (correct && wasLv >= GRADUATE_LEVEL) { delete pdata.review[key]; pdata.graduated++; graduated = true; }
   pdata.saveReview();
   activity.add('reviews');
+  if (correct) activity.add('okReviews');
   return { ...c, graduated };
 }
 

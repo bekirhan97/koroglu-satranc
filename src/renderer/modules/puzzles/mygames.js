@@ -195,6 +195,7 @@ export async function showMyGames(body, { setActive }) {
       d.puzzles[p.id] = p;
       await mine.save();
       if (uci && prev !== 'ok') activity.add('puzzles');
+      if (uci && ok && p.tries === 1) activity.add('okPuzzles');
       board.setArrows([{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }, { orig: p.played.slice(0, 2), dest: p.played.slice(2, 4), brush: 'red' }]);
       if (ok) box('good', '✓ Doğru!', uci === p.best ? 'Motorun en iyi hamlesini buldunuz.' : 'Bu hamle de en iyisi kadar iyi.');
       else box('bad', uci ? (uci === p.played ? '✗ Oyunda da bunu oynamıştınız' : '✗ Daha iyisi vardı') : 'Çözüm', '');

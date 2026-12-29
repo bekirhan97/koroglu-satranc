@@ -531,3 +531,29 @@ button.chip.link-missing { cursor: pointer; background: #fff7e6; border-color: #
 .td-st.started::before { content: '⏳ '; }
 .att-hint { background: #eef7f0; border: 1px solid #cfe6d5; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 @media (max-width: 520px) { .td-lesson { grid-template-columns: 52px 1fr; } .td-lesson .td-go { display: none; } }
+
+/* ---------- 🏁 Haftanın grup yarışı (race.js) ---------- */
+.race-panel .panel-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.race-panel .seg { margin-bottom: 10px; }
+.race-me { display: flex; align-items: center; gap: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.race-me-main { flex: 1; min-width: 0; }
+.race-bar { position: relative; height: 10px; border-radius: 5px; background: #efe9df; margin: 6px 0; }
+.race-bar > span { display: block; height: 100%; border-radius: 5px; background: var(--gold); }
+.race-bar > i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.race-bar.me > span, .race-team.mine .race-bar > span { background: var(--accent); }
+.race-team.met .race-bar > span { background: var(--good); }
+.race-days { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.race-day { width: 34px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--muted); }
+.race-day small { font-size: 10px; font-weight: 600; color: var(--muted); }
+.race-day.point { background: #e6f4ea; border-color: #cfe6d5; color: var(--good); }
+.race-day.star { background: #fff3d6; border-color: var(--gold); }
+.race-day.now { box-shadow: 0 0 0 2px var(--accent); }
+.race-teams { display: flex; flex-direction: column; gap: 10px; }
+.race-team-top { display: flex; align-items: center; gap: 8px; }
+.race-met { color: var(--good); font-size: 13px; font-weight: 700; }
+.race-stars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; }
+.race-star { background: #fff3d6; border-radius: 12px; padding: 2px 9px; }
+.race-star.me { outline: 2px solid var(--gold); }
+.race-last { margin-top: 10px; }
+.race-help li { margin-bottom: 8px; }
+@media (max-width: 520px) { .race-me { flex-direction: column; align-items: stretch; } .race-day { flex: 1; width: auto; min-width: 30px; } .race-days > .muted { flex-basis: 100%; } }

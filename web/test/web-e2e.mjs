@@ -803,6 +803,49 @@ step('Bugünkü antrenmanın (öğrenci) + Bugün kartı ve Derse katıl → yok
   await c.waitForTimeout(1500);
   console.log('  kart sonra:', (await c.locator('.td-lesson:has-text("Bugünkü ders")').textContent().catch(() => 'yok')).replace(/\s+/g, ' '));
 }
+step('grup yarışı: 9 doğrudan 10. doğruya → puan; öğrenci tek tek puanları görmez, hoca görür');
+{
+  const need = (ok, what) => { if (!ok) errors.push('GRUP YARIŞI: ' + what); };
+  const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+  const key = (n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
+  const coachId = MOCK.db.profiles[0].id;
+  const kv = (id, days) => { MOCK.db.kv = MOCK.db.kv.filter((k) => !(k.user_id === id && k.key === 'activity')); MOCK.db.kv.push({ user_id: id, key: 'activity', value: { days } }); };
+  const add = (u, name, group, ok, days) => { const id = MOCK.addUser(u, 'testsifre123', { role: 'student', display_name: name, coach_id: coachId, group_name: group, leaderboard_ok: ok }); if (days) kv(id, days); return id; };
+  const old = { '2026-11-30': { puzzles: 1 } };
+  add('yaris.bir', 'Yarış Bir', 'Yarış A', true, { ...old, [key(0)]: { puzzles: 9, okPuzzles: 4, okReviews: 0, okFast: 12 } });
+  add('yaris.iki', 'Yarış İki', 'Yarış A', false, { ...old, [key(0)]: { puzzles: 30, okPuzzles: 16 } }); // no parental consent
+  add('yaris.uc', 'Yarış Üç', 'Yarış B', true, { ...old, [key(0)]: { puzzles: 30, okPuzzles: 18 } });
+  add('yaris.dort', 'Yarış Dört', 'Yarış B', true, null); // never signed in
+  const y = await newPage({ width: 390, height: 844 });
+  await y.goto(URL); await y.waitForTimeout(1200);
+  await y.fill('input[placeholder="Kullanıcı adı"]', 'yaris.bir'); await y.fill('input[placeholder="Şifre"]', 'testsifre123'); await y.click('button:has-text("Giriş yap")');
+  await y.waitForSelector('.race-panel', { timeout: 20000 });
+  const text = async (pg) => (await pg.locator('.race-panel').textContent()).replace(/\s+/g, ' ');
+  let t = await text(y); console.log('  öğrenci:', t.slice(0, 330));
+  need(/Bugün 9 doğru/.test(t), 'Storm/Rush en çok 5 sayılmalı'); need(/Yarış Ü\. ⭐1/.test(t), 'onaylı yıldız görünmeli'); need(!/Yarış İ/.test(t), 'onaysız öğrencinin adı görünmemeli');
+  await y.click('.race-panel button:has-text("Bulmaca çöz")'); await y.waitForSelector('.pz-host button:has-text("İpucu")', { timeout: 60000 }); await y.waitForTimeout(1300);
+  for (let i = 0; i < 12 && !(await y.locator('.pz-host button:has-text("Tekrar dene")').count()); i++) {
+    const m = await y.evaluate(() => { const p = window.__currentPuzzle; return { moves: p.moves, white: (p.fen.split(' ')[1] === 'w') !== !!p.firstAuto, first: p.firstAuto ? 1 : 0 }; });
+    const u = m.moves[m.first + 2 * i]; if (!u) break;
+    await play(y, u, m.white); await y.waitForTimeout(1300);
+  }
+  console.log('  bulmaca:', await y.locator('.pz-title').textContent(), '· kutlama:', (await y.locator('.toast').allTextContents()).join(' | '));
+  need((await y.locator('.toast').allTextContents()).some((x) => /10 doğru! Grubuna/.test(x)), '10. doğruda kutlama');
+  await y.waitForTimeout(1500); await nav(y, 'Ana Sayfa'); await y.waitForSelector('.race-panel'); await y.waitForTimeout(500);
+  t = await text(y); need(/Bugün 10 doğru/.test(t) && /1\/5 puan/.test(t), 'puan yazılmalı'); need(/Yarış A\s*Senin grubun\s*%20/.test(t), 'grup yüzdesi 2/10 = %20');
+  console.log('  sonra:', t.slice(0, 330));
+  await y.locator('.race-panel').scrollIntoViewIfNeeded(); await y.waitForTimeout(3500); await y.locator('.race-panel').screenshot({ path: `${OUT}/55-yaris-telefon.png` });
+  await y.click('.race-panel button:has-text("Nasıl işliyor?")'); await y.waitForTimeout(300); console.log('  yardım maddesi:', await y.locator('.race-help li').count()); await shot(y, '56-yaris-yardim');
+  await y.context().close();
+  const co = await newPage();
+  await co.goto(URL); await co.waitForTimeout(1200);
+  await co.fill('input[placeholder="Kullanıcı adı"]', MOCK.db.profiles[0].username); await co.fill('input[placeholder="Şifre"]', 'testsifre123'); await co.click('button:has-text("Giriş yap")');
+  await co.waitForSelector('.race-panel', { timeout: 20000 }); t = await text(co); console.log('  hoca:', t.slice(0, 420));
+  need((t.match(/Yarış 1\/5/g) || []).length === 3, 'hoca her öğrencinin puanını görmeli'); need(/Yarış –/.test(t), 'başlamayan öğrenci – ile görünmeli'); need(/Yarış B✓ hedef|Yarış B\s*%20/.test(t), 'başlamayan yüzdeyi düşürmemeli (1/5)');
+  await co.locator('.race-panel').screenshot({ path: `${OUT}/57-yaris-hoca.png` });
+  await co.context().close();
+  MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('yaris.'));
+}
 step('bildirim tetikleri');
 const kinds = MOCK.pushes.filter((b) => b.action === 'gonder').map((b) => b.title + ' → ' + b.ids.length);
 console.log('  gönderilen bildirimler:', kinds.join(' | '));

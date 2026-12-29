@@ -1,4 +1,5 @@
 import { dayPoints } from '../../src/renderer/core/points.js';
+import { raceCalc, mondayOf, addDays } from '../src/race-core.js';
 // In-memory stand-in for the Supabase project, for UI tests with Playwright (page.route).
 // Covers what the web app uses: password login, /auth/v1/user, PostgREST select/insert/upsert/update/delete
 // with eq filters, and the "hesap" function. No RLS: tests only check the UI flows.
@@ -122,6 +123,18 @@ export function createMock() {
         else v = Math.max(0, ...db.scores.filter((x) => x.student_id === t.id && x.kind === b.kind).map((x) => x.score));
         return { name: t.role === 'coach' ? t.display_name : t.display_name.split(' ')[0] + ' ' + t.display_name.split(' ').pop()[0] + '.', is_me: t.id === uid, group_name: t.role === 'coach' ? (t.coach_id ? 'Antrenör' : 'Başantrenör') : t.group_name, value: v }; }).filter((r) => r.value > 0 || r.is_me || b.scope === 'coaches').sort((a, b2) => b2.value - a.value);
       return json(route, 200, rows);
+    }
+    if (p === '/rest/v1/rpc/group_race') { // same shape as SQL group_race()
+      const uid = userFromReq(req); const me = prof(uid); const coach = me.role === 'coach';
+      const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const studs = db.profiles.filter((x) => x.role === 'student' && x.coach_id === academyOf(me));
+      const rows = raceCalc(studs.map((x) => ({ id: x.id, team: x.group_name || 'Özel ders', days: ((db.kv.find((k) => k.user_id === x.id && k.key === 'activity') || {}).value || {}).days || {} })), today);
+      const shortName = (n) => n.split(' ')[0] + ' ' + n.split(' ').pop()[0] + '.';
+      const mon = mondayOf(today);
+      return json(route, 200, { today, weeks: [mon, addDays(mon, -7)].filter((w) => rows.some((r) => r.week === w)).map((w) => { const ws = rows.filter((r) => r.week === w); return { week: w,
+        teams: [...new Set(ws.map((r) => r.team))].map((t) => { const tr = ws.filter((r) => r.team === t); return { team: t, mine: !coach && (me.group_name || 'Özel ders') === t, n: tr[0].n, pts: tr[0].team_pts, target: tr[0].target,
+          students: coach ? tr.map((r) => ({ name: prof(r.id).display_name, pts: r.pts, stars: r.stars, today: r.today, counted: r.counted })) : null }; }),
+        stars: ws.filter((r) => r.stars > 0 && (coach || prof(r.id).leaderboard_ok || r.id === uid)).sort((a, b) => b.stars - a.stars).slice(0, 5).map((r) => ({ name: coach ? prof(r.id).display_name : shortName(prof(r.id).display_name), stars: r.stars, is_me: r.id === uid })) }; }) });
     }
     if (p === '/rest/v1/rpc/puzzle_rating_records') { // Rekortmenler: settled puzzle ratings (rd <= 110) + me
       const uid = userFromReq(req); const me = prof(uid);

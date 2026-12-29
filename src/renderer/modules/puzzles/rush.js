@@ -181,7 +181,7 @@ async function runSeq(body, mode, { setActive, back }) {
       step++;
       if (step >= p.moves.length) {
         R.solved(p);
-        activity.add('puzzles');
+        activity.add('puzzles'); activity.add('okFast');
         score.textContent = R.score;
         hist.prepend(h('span.ok', { title: `${p.rating}` }, '✓'));
         say('✓', 'good');
