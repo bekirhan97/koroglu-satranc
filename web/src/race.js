@@ -3,7 +3,7 @@
 import { supa } from './supa.js';
 import { h, clear, modal, toast } from '../../src/renderer/core/dom.js';
 import { activity, dayKey } from '../../src/renderer/core/activity.js';
-import { raceCount, myWeek, weekPoints, addDays, mondayOf, pctOf, GOAL_PCT, MAX_DAYS, FAST_CAP, STAR_EXTRA, RACE_START, TARGETS } from './race-core.js';
+import { raceCount, countedIn, myWeek, weekPoints, addDays, mondayOf, pctOf, GOAL_PCT, MAX_DAYS, FAST_CAP, STAR_EXTRA, BREAK_DAYS, RACE_START, TARGETS } from './race-core.js';
 
 const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const LETTERS = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
@@ -18,7 +18,7 @@ window.addEventListener('activity-changed', () => {
   const before = seen && seen.key === key ? seen.n : n;
   seen = { key, n };
   if (before < target + STAR_EXTRA && n >= target + STAR_EXTRA) toast(`⭐ ${n} doğru! Bugünün yıldızını kazandın.`, 'ok');
-  else if (before < target && n >= target) toast(`🏁 ${n} doğru! Grubuna bugünün puanını kazandırdın. ${STAR_EXTRA} doğru daha: ⭐`, 'ok');
+  else if (before < target && n >= target) toast(`🏁 ${n} doğru! ${countedIn(activity.days, mondayOf(key)) ? 'Grubuna bugünün puanını kazandırdın.' : 'Bugünün puanını aldın.'} ${STAR_EXTRA} doğru daha: ⭐`, 'ok');
 });
 
 export function raceHelp() {
@@ -28,7 +28,8 @@ export function raceHelp() {
     h('li', `Antrenman, set ve Tekrar'daki ilk denemede doğru çözdüklerin sayılır. Storm, Rush ve Streak'ten günde en çok ${FAST_CAP} doğru sayılır.`),
     h('li', `Grubun yüzdesi: toplanan puan ÷ toplanabilecek puan. Hedef %${GOAL_PCT}; hedefi geçen her grup kazanır.`),
     h('li', `İki hafta üst üste hedefi geçen grubun günlük hedefi ${TARGETS[1]} doğruya çıkar.`),
-    h('li', 'Hafta Pazartesi başlar, Pazar gecesi biter. Çarşambadan sonra başlayan öğrenci gruba gelecek hafta katılır.'))),
+    h('li', 'Hafta Pazartesi başlar, Pazar gecesi biter.'),
+    h('li', `${BREAK_DAYS} günden uzun ara veren öğrenci dönene kadar grubun yüzdesine katılmaz. Çarşambaya kadar dönen (ya da yeni başlayan) o hafta, sonra dönen gelecek hafta sayılır.`))),
     actions: [{ label: 'Tamam', primary: true }] });
 }
 
@@ -60,6 +61,9 @@ export function homeRace(go) {
     if (mine) target = mine.target;
     const n = raceCount(activity.day()); seen = { key: dayKey(), n };
     const week = myWeek(activity.days, target, dayKey());
+    // on a break or new: say from when the points count for the group
+    const inGroup = countedIn(activity.days, cur.week);
+    const note = inGroup ? null : dayKey() <= addDays(cur.week, 2) ? 'Çarşambaya kadar çalışmaya başla, puanların bu hafta grubuna sayılsın.' : 'Bu haftaki puanların senin; grubunun yüzdesine gelecek haftadan itibaren sayılacak.';
     const goal = n >= target ? target + STAR_EXTRA : target;
     const text = n >= target + STAR_EXTRA ? '⭐ Bugün yıldız aldın!' : n >= target ? `✓ Bugünün puanı tamam. Yıldıza ${goal - n} doğru kaldı.` : `Bugünün puanına ${goal - n} doğru kaldı.`;
     host.append(h('div.panel.race-panel', h('div.panel-title', title(cur.week)),
@@ -68,6 +72,7 @@ export function homeRace(go) {
         h('div.race-days', week.map((d, i) => h('span.race-day' + (d.star ? '.star' : d.point ? '.point' : '') + (d.today ? '.now' : ''), { title: `${short(d.key)}: ${d.n} doğru` }, h('small', LETTERS[i]), d.star ? '⭐' : d.point ? '✓' : d.future ? '' : d.n || '–')),
           h('span.muted.small', `${weekPoints(week)}/${MAX_DAYS} puan`))),
         n < target + STAR_EXTRA ? h('button.btn.primary', { onclick: () => go('puzzles') }, 'Bulmaca çöz') : null),
+      note ? h('div.muted.small.race-note', note) : null,
       h('div.race-teams', sorted(cur.teams).map((t) => teamRow(t))),
       starLine(cur.stars, 'Haftanın yıldızları'), lastWeek(prev)));
   }).catch((e) => console.warn('Grup yarışı', e));
@@ -82,12 +87,12 @@ export function coachRace() {
     const draw = () => {
       const people = (t) => h('div.td-students', (t.students || []).slice().sort((a, b) => b.pts - a.pts || b.stars - a.stars || a.name.localeCompare(b.name, 'tr')).map((s) => (s.counted
         ? h('span.td-st' + (show === cur && s.today >= t.target ? '.done' : ''), { title: show === cur ? `Bugün ${s.today} doğru` : '' }, `${s.name.split(' ')[0]} ${s.pts}/${MAX_DAYS}${s.stars ? ` ⭐${s.stars}` : ''}`)
-        : h('span.td-st.muted', { title: 'Henüz başlamadı; grubun yüzdesini etkilemez' }, `${s.name.split(' ')[0]} –`))));
+        : h('span.td-st.muted', { title: 'Başlamadı ya da ara verdi; grubun yüzdesini etkilemez' }, `${s.name.split(' ')[0]} –`))));
       clear(host).append(h('div.panel.race-panel', h('div.panel-title', title(show.week)),
         prev ? h('div.seg', [[cur, 'Bu hafta'], [prev, 'Geçen hafta']].map(([w, l]) => h('button' + (show === w ? '.active' : ''), { onclick: () => { show = w; draw(); } }, l))) : null,
         h('div.race-teams', [...sorted(show.teams), ...show.teams.filter((t) => !t.n)].map((t) => teamRow(t, people(t)))),
         starLine(show.stars, 'Yıldızlar'),
-        h('div.muted.small', `Öğrencinin yanındaki sayı bu haftaki puanı (en çok ${MAX_DAYS}); ✓ bugünün puanını aldı. Öğrenciler tek tek puanları görmez, yalnız grupların yüzdesini ve velisi onay veren yıldızlıları görür.`)));
+        h('div.muted.small', `Öğrencinin yanındaki sayı bu haftaki puanı (en çok ${MAX_DAYS}); ✓ bugünün puanını aldı, – ${BREAK_DAYS} günden uzun ara verdi ya da hiç başlamadı (yüzdeye katılmaz). Öğrenciler tek tek puanları görmez, yalnız grupların yüzdesini ve velisi onay veren yıldızlıları görür.`)));
     };
     draw();
   }).catch((e) => console.warn('Grup yarışı', e));

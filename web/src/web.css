@@ -555,5 +555,6 @@ button.chip.link-missing { cursor: pointer; background: #fff7e6; border-color: #
 .race-star { background: #fff3d6; border-radius: 12px; padding: 2px 9px; }
 .race-star.me { outline: 2px solid var(--gold); }
 .race-last { margin-top: 10px; }
+.race-note { margin: -4px 0 12px; }
 .race-help li { margin-bottom: 8px; }
 @media (max-width: 520px) { .race-me { flex-direction: column; align-items: stretch; } .race-day { flex: 1; width: auto; min-width: 30px; } .race-days > .muted { flex-basis: 100%; } }

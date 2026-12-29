@@ -811,11 +811,12 @@ step('grup yarışı: 9 doğrudan 10. doğruya → puan; öğrenci tek tek puanl
   const coachId = MOCK.db.profiles[0].id;
   const kv = (id, days) => { MOCK.db.kv = MOCK.db.kv.filter((k) => !(k.user_id === id && k.key === 'activity')); MOCK.db.kv.push({ user_id: id, key: 'activity', value: { days } }); };
   const add = (u, name, group, ok, days) => { const id = MOCK.addUser(u, 'testsifre123', { role: 'student', display_name: name, coach_id: coachId, group_name: group, leaderboard_ok: ok }); if (days) kv(id, days); return id; };
-  const old = { '2026-11-30': { puzzles: 1 } };
+  const old = { [key(-8)]: { puzzles: 1 } };
   add('yaris.bir', 'Yarış Bir', 'Yarış A', true, { ...old, [key(0)]: { puzzles: 9, okPuzzles: 4, okReviews: 0, okFast: 12 } });
   add('yaris.iki', 'Yarış İki', 'Yarış A', false, { ...old, [key(0)]: { puzzles: 30, okPuzzles: 16 } }); // no parental consent
   add('yaris.uc', 'Yarış Üç', 'Yarış B', true, { ...old, [key(0)]: { puzzles: 30, okPuzzles: 18 } });
   add('yaris.dort', 'Yarış Dört', 'Yarış B', true, null); // never signed in
+  add('yaris.bes', 'Yarış Beş', 'Yarış B', true, { [key(-30)]: { puzzles: 40, okPuzzles: 40 } }); // on a long break
   const y = await newPage({ width: 390, height: 844 });
   await y.goto(URL); await y.waitForTimeout(1200);
   await y.fill('input[placeholder="Kullanıcı adı"]', 'yaris.bir'); await y.fill('input[placeholder="Şifre"]', 'testsifre123'); await y.click('button:has-text("Giriş yap")');
@@ -841,7 +842,7 @@ step('grup yarışı: 9 doğrudan 10. doğruya → puan; öğrenci tek tek puanl
   await co.goto(URL); await co.waitForTimeout(1200);
   await co.fill('input[placeholder="Kullanıcı adı"]', MOCK.db.profiles[0].username); await co.fill('input[placeholder="Şifre"]', 'testsifre123'); await co.click('button:has-text("Giriş yap")');
   await co.waitForSelector('.race-panel', { timeout: 20000 }); t = await text(co); console.log('  hoca:', t.slice(0, 420));
-  need((t.match(/Yarış 1\/5/g) || []).length === 3, 'hoca her öğrencinin puanını görmeli'); need(/Yarış –/.test(t), 'başlamayan öğrenci – ile görünmeli'); need(/Yarış B✓ hedef|Yarış B\s*%20/.test(t), 'başlamayan yüzdeyi düşürmemeli (1/5)');
+  need((t.match(/Yarış 1\/5/g) || []).length === 3, 'hoca her öğrencinin puanını görmeli'); need((t.match(/Yarış –/g) || []).length === 2, 'başlamayan ve ara veren öğrenci – ile görünmeli'); need(/Yarış B✓ hedef|Yarış B\s*%20/.test(t), 'başlamayan yüzdeyi düşürmemeli (1/5)');
   await co.locator('.race-panel').screenshot({ path: `${OUT}/57-yaris-hoca.png` });
   await co.context().close();
   MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('yaris.'));
