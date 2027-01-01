@@ -136,6 +136,18 @@ export function createMock() {
           students: coach ? tr.map((r) => ({ name: prof(r.id).display_name, pts: r.pts, stars: r.stars, today: r.today, counted: r.counted })) : null }; }),
         stars: ws.filter((r) => r.stars > 0 && (coach || prof(r.id).leaderboard_ok || r.id === uid)).sort((a, b) => b.stars - a.stars).slice(0, 5).map((r) => ({ name: coach ? prof(r.id).display_name : shortName(prof(r.id).display_name), stars: r.stars, is_me: r.id === uid })) }; }) });
     }
+    if (p === '/rest/v1/rpc/coach_daily_ratings') { // same as SQL: each student's rating history per day, coaches only
+      const me = prof(userFromReq(req)); if (me.role !== 'coach') return json(route, 200, []);
+      const key = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      const out = [];
+      for (const st of db.profiles.filter((x) => x.role === 'student')) for (const area of ['puzzles', 'gtm']) {
+        const hist = ((((db.kv.find((k) => k.user_id === st.id && k.key === 'profile') || {}).value || {}).ratings || {})[area] || {}).history || [];
+        let prev = 1500; const by = {};
+        for (const [t, r] of hist) { const x = (by[key(t)] = by[key(t)] || { start_r: prev, up: 0, down: 0, n_up: 0, n_down: 0 }); const d = r - prev; if (d > 0) { x.up += d; x.n_up++; } else if (d < 0) { x.down -= d; x.n_down++; } x.end_r = r; prev = r; }
+        for (const [day, x] of Object.entries(by)) out.push({ student_id: st.id, area, day, start_r: Math.round(x.start_r), end_r: Math.round(x.end_r), up: Math.round(x.up), down: Math.round(x.down), n_up: x.n_up, n_down: x.n_down });
+      }
+      return json(route, 200, out);
+    }
     if (p === '/rest/v1/rpc/puzzle_rating_records') { // Rekortmenler: settled puzzle ratings (rd <= 110) + me
       const uid = userFromReq(req); const me = prof(uid);
       const rows = db.profiles.filter((x) => x.role === 'student' && x.coach_id === academyOf(me) && (x.leaderboard_ok || x.id === uid)).map((t) => {

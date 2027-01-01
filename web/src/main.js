@@ -27,6 +27,7 @@ import { loadOpenings } from '../../src/renderer/core/openings.js';
 import { startErrorLog, recentErrors } from './errlog.js';
 import { coachAlerts } from './alerts.js';
 import { studyTab } from './study.js';
+import daily from './daily.js';
 import endgame from '../../src/renderer/modules/endgame/index.js';
 import strategy from './strategy.js';
 import { endgameHooks } from './endgame-web.js';
@@ -53,7 +54,7 @@ let activeId = 'home';
 let presence = null;     // students: "🟢 Şu an çevrimiçi" heartbeat (web/src/online.js)
 teacher.title = 'Antrenör';
 lichessPlay.short = 'Lichess'; gtm.short = 'Tahmin Et'; openings.short = 'Açılış'; play.short = 'Oyna'; puzzles.short = 'Bulmaca';
-const MODULES = [schedule, videos, puzzles, endgame, strategy, gtm, openings, play, lichessPlay, tournament, ranking, teacher];
+const MODULES = [daily, schedule, videos, puzzles, endgame, strategy, gtm, openings, play, lichessPlay, tournament, ranking, teacher];
 const visibleModules = () => MODULES.filter((m) => !m.teacherOnly || (me && me.role === 'coach'));
 
 // ---------- login ----------
@@ -205,7 +206,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---------- shell ----------
 function nav() {
   // On phones only the first few items fit in the bottom bar; the rest open from "Diğer".
-  const primary = new Set(me.role === 'coach' ? ['home', 'teacher', 'program', 'videos'] : ['home', 'puzzles', 'program', 'siralama']);
+  const primary = new Set(me.role === 'coach' ? ['home', 'gunluk', 'teacher', 'program'] : ['home', 'puzzles', 'program', 'siralama']);
   const item = (id, icon, title, short) => h('button.nav-item' + (activeId === id ? '.active' : '') + (primary.has(id) ? '' : '.nav-more-item'),
     { onclick: () => { side.classList.remove('more-open'); go(id); } }, h('span.nav-icon', icon), h('span.nav-label', title), h('span.nav-short', short || title));
   const moreActive = !primary.has(activeId);

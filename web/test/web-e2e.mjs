@@ -942,6 +942,32 @@ step('Bugünü başlat: sırayla götürür, bitince sıradaki, menüden çıkı
   const w = await login('gun.iki'); const lc = (await w.locator('.plan-card').textContent()).replace(/\s+/g, ' '); console.log('  dönen:', lc.slice(0, 260)); need(/Küçük bir başlangıç yap/.test(lc) && /0\/5 doğru/.test(lc) && !/Strateji/.test(lc), 'aradan dönene küçük plan'); await w.context().close();
   MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('gun.')); MOCK.db.assignments = MOCK.db.assignments.filter((x) => x.id !== 'gunodev');
 }
+step('Günlük Takip (antrenör): gün, hafta, öğrenci; kazanılan/kaybedilen puan, Lichess maçları');
+{
+  const need = (ok, what) => { if (!ok) errors.push('GÜNLÜK TAKİP: ' + what); };
+  const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+  const noon = (n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 0, 5).getTime(), key = (n) => { const x = new Date(noon(n)); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
+  const add = (u, name, days, history, lichess) => { const id = MOCK.addUser(u, 'testsifre123', { role: 'student', display_name: name, coach_id: MOCK.db.profiles[0].id, group_name: 'Takip' });
+    MOCK.db.kv.push({ user_id: id, key: 'profile', value: { ratings: { puzzles: { r: 1500, rd: 60, history }, gtm: { r: 1500, rd: 350, history: [] } } } });
+    MOCK.db.reports.push({ student_id: id, updated_at: new Date().toISOString(), report: { format: 'koroglu-rapor', v: 1, student: { id, name }, createdAt: Date.now(), ratings: { puzzles: { r: 1500, rd: 60, history: [] }, gtm: { r: 1500, rd: 350, history: [] } }, puzzles: { total: 0, rated: 0, ok: 0, last7: 0, last7ok: 0, themes: [], weakest: [], reviewDue: 0, reviewTotal: 0, graduated: 0 }, openings: [], gtm: { games: [], played: 0 }, play: { w: 0, d: 0, l: 0, total: 0, recent: [] }, activity: { days, streak: { current: 0, best: 0 }, goal: null }, points: { total: 0, by: {} }, assignments: [], badges: {}, exams: {}, videos: {}, endgame: {}, lichess: lichess ? { username: lichess, perfs: {} } : null } }); };
+  add('takip.bir', 'Takip Bir', [{ key: key(-1), puzzles: 8 }, { key: key(0), puzzles: 20, reviews: 4, strategy: 3, playGames: 1 }], [[noon(-1), 1600], [noon(0), 1620], [noon(0) + 1, 1590], [noon(0) + 2, 1602]], 'TakipBir');
+  add('takip.iki', 'Takip İki', [{ key: key(-1), puzzles: 5 }], [], null);
+  const g = (t, r, diff, winner) => ({ id: 'g' + t, rated: true, perf: 'rapid', speed: 'rapid', createdAt: t, status: 'mate', winner, players: { white: { user: { name: 'TakipBir', id: 'takipbir' }, rating: r, ratingDiff: diff }, black: { user: { name: 'X', id: 'x' }, rating: 1800, ratingDiff: -diff } } });
+  const c = await newPage({ width: 390, height: 844 }); let asked = 0;
+  await c.route('https://lichess.org/api/games/user/**', (r) => { const mine = /TakipBir/.test(r.request().url()); if (mine) asked++; r.fulfill({ status: 200, contentType: 'application/x-ndjson', headers: { 'access-control-allow-origin': '*' }, body: mine ? [g(noon(0), 1800, 9, 'white'), g(noon(0) + 60e3, 1809, -7, 'black'), g(noon(-1), 1792, 8, 'white')].map((x) => JSON.stringify(x)).join('\n') : '' }); });
+  await c.goto(URL); await c.waitForTimeout(1200);
+  await c.fill('input[placeholder="Kullanıcı adı"]', MOCK.db.profiles[0].username); await c.fill('input[placeholder="Şifre"]', 'testsifre123'); await c.click('button:has-text("Giriş yap")'); await c.waitForSelector('.home', { timeout: 20000 });
+  await nav(c, 'Günlük Takip'); await c.waitForSelector('.dp-cards', { timeout: 20000 }); await c.waitForTimeout(2500);
+  const card = (await c.locator('.dp-card:has-text("Takip Bir")').textContent()).replace(/\s+/g, ' '); console.log('  gün:', card);
+  need(/1600 → 1602 ▲ \+2/.test(card), 'günün puan değişimi'); need(/24 soru · puanlı: 2 doğru, 1 yanlış/.test(card), 'soru sayısı'); need(/\+32 kazandı · −30 kaybetti/.test(card), 'kazanılan ve kaybedilen'); need(/2 maç · 1 galibiyet, 0 beraberlik, 1 mağlubiyet/.test(card) && /Rapid 1802 ▲ \+2/.test(card), 'Lichess maçları');
+  need(/Takip/.test(await c.locator('.dp-off').textContent()), 'çalışmayan listesi'); await shot(c, '64-gunluk-gun');
+  await c.click('.dp-nav button[title="Önceki"]'); await c.waitForTimeout(500); need(/Dün · /.test(await c.locator('.dp-nav').textContent()) && /Takip İki/.test(await c.locator('.dp-cards').textContent()), 'önceki gün'); need(/1500 → 1600/.test(await c.locator('.dp-card:has-text("Takip Bir")').textContent()), 'dünün puanı');
+  await c.click('.dp-nav button[title="Sonraki"]'); await c.click('.dp-bar button:has-text("Hafta")'); await c.waitForSelector('.dp-week'); await c.waitForTimeout(400); console.log('  hafta:', (await c.locator('.dp-week tr:has-text("Takip Bir")').textContent()).replace(/\s+/g, ' ')); await shot(c, '65-gunluk-hafta');
+  await c.click('.dp-week button:has-text("Takip Bir")'); await c.waitForSelector('.dp-student'); await c.waitForTimeout(500); console.log('  öğrenci:', (await c.locator('.dp-card.static').textContent()).replace(/\s+/g, ' ')); need((await c.locator('.dp-student tbody tr').count()) === 14, '14 gün'); need(/2\/14 gün çalıştı · 32 soru · 3 maç/.test(await c.locator('.dp-card.static').textContent()), 'dönem toplamı'); await shot(c, '66-gunluk-ogrenci');
+  need(asked === 1, 'gezinirken Lichess\'e yeniden sorulmamalı: ' + asked); need(!/null|undefined|NaN/.test(await c.locator('.module-body').textContent()), 'bozuk yazı');
+  await c.context().close();
+  MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('takip.')); 
+}
 step('bildirim tetikleri');
 const kinds = MOCK.pushes.filter((b) => b.action === 'gonder').map((b) => b.title + ' → ' + b.ids.length);
 console.log('  gönderilen bildirimler:', kinds.join(' | '));

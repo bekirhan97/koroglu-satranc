@@ -586,3 +586,32 @@ button.chip.link-missing { cursor: pointer; background: #fff7e6; border-color: #
 .sb-track > span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
 .session-bar.met .sb-track > span { background: var(--good); }
 .sb-num { font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+/* ---------- 📆 Günlük Takip (daily.js) ---------- */
+.dp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dp-nav { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.dp-sum { margin-bottom: 10px; }
+.dp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.dp-card { display: block; width: 100%; text-align: left; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font: inherit; }
+button.dp-card:hover { border-color: var(--gold); }
+.dp-card.static { margin-bottom: 12px; }
+.dp-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 4px; }
+.dp-rate { font-size: 13px; white-space: nowrap; }
+.dp-line { margin-top: 3px; line-height: 1.4; }
+.dp-perf { margin-right: 10px; white-space: nowrap; }
+.dl { font-weight: 700; white-space: nowrap; }
+.dl.up { color: var(--good); }
+.dl.down { color: #b3261e; }
+.dp-off { margin-top: 14px; line-height: 1.7; }
+.linkish { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.dp-name { margin: 4px 0 8px; }
+.dp-note { min-height: 18px; margin-top: 10px; }
+.dp-foot { margin-top: 4px; }
+.dp-student th, .dp-student td { padding: 6px 7px; }
+.dp-week th, .dp-week td { text-align: center; padding: 6px 5px; }
+.dp-week td:first-child, .dp-week th:first-child { white-space: normal; min-width: 84px; }
+.dp-cell { cursor: pointer; }
+.dp-cell.on { background: #f3f8f0; }
+.dp-cell > * { display: block; font-size: 12px; }
+.dp-cell > b { font-size: 15px; }
+@media (max-width: 860px) { .dp-nav { order: -1; width: 100%; justify-content: space-between; margin: 0; } .dp-cards { grid-template-columns: 1fr; } }
