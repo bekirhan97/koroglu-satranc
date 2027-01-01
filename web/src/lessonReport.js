@@ -229,7 +229,7 @@ export function shareDialog(opts) {
     h('pre.lr-text', groupText),
     opts.studentIds.length ? h('div.form-l', 'Veliye öğrenci öğrenci', h('span.spacer'), h('button.btn.small.ghost', { onclick: () => window.api.savePdf(reportHtml(s, opts.studentIds.map(per))) }, 'Hepsi tek PDF')) : null,
     opts.studentIds.length ? h('div.lr-share', rows) : null,
-    h('p.muted.small', 'Öğrenciler raporu Program → Geçmiş dersler bölümünde ve ana sayfalarında görür. Kişisel notu yalnızca o öğrenci görür.')),
+    h('p.muted.small', 'Öğrenciler raporu Program → Geçmiş dersler bölümünde ve ana sayfalarında görür. Kişisel notu yalnızca o öğrenci ve velisi görür. Veli linki olan veliler raporu kendi sayfalarında görür, mesaj göndermen gerekmez (Antrenör → Hesaplar → 👪 Veli linkleri).')),
   actions: [{ label: 'Tamam', primary: true }] });
 }
 

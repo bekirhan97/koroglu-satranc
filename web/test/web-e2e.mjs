@@ -976,6 +976,33 @@ step('Günlük Takip (antrenör): gün, hafta, öğrenci; kazanılan/kaybedilen 
   await c.context().close();
   MOCK.db.profiles = MOCK.db.profiles.filter((x) => !x.username.startsWith('takip.')); 
 }
+step('veli linki: hoca oluşturur, veli şifresiz görür; bitmemiş dersin notu gizli; yenileyince eski link ölür');
+{
+  const need = (ok, what) => { if (!ok) errors.push('VELİ LİNKİ: ' + what); };
+  const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+  const key = (n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
+  const coach = MOCK.db.profiles[0], keep = { s: MOCK.db.sessions, a: MOCK.db.attendance, n: MOCK.db.session_notes };
+  const sid = MOCK.addUser('veli.cocuk', 'testsifre123', { role: 'student', display_name: 'Velili Soyadgizli', coach_id: coach.id, group_name: 'Veli' });
+  MOCK.db.kv.push({ user_id: sid, key: 'activity', value: { days: { [key(0)]: { puzzles: 14 } } } });
+  const ses = (id, n, o) => ({ id, academy_id: coach.id, class_id: null, date: key(n), start_time: '16:00:00', duration_min: 60, title: 'Ders', coach_ids: [coach.id], student_ids: [sid], status: 'planned', makeup: false, topic: null, note: null, next_plan: null, critical: null, finished_at: null, ...o });
+  MOCK.db.sessions = [...keep.s, ses('v1', 0, { note: 'GİZLİ TASLAK NOT' }), ses('v2', -2, { topic: 'Çatal', note: 'At çatalı çalıştık <b>x</b>', next_plan: 'Açmaz', critical: { fen: '4k3/8/8/3N4/8/8/8/4K3 w - - 0 1', comment: 'Beyaz çatal atar' }, finished_at: new Date().toISOString() }), ses('v3', -5, {})];
+  MOCK.db.attendance = [...keep.a, { session_id: 'v1', student_id: sid, status: 'geldi' }, { session_id: 'v2', student_id: sid, status: 'geldi' }, { session_id: 'v3', student_id: sid, status: 'gelmedi' }]; MOCK.db.session_notes = [...keep.n, { session_id: 'v2', student_id: sid, note: 'Çok dikkatliydi' }];
+  const c = await newPage({ width: 390, height: 844 });
+  await c.goto(URL); await c.waitForTimeout(1200); await c.fill('input[placeholder="Kullanıcı adı"]', coach.username); await c.fill('input[placeholder="Şifre"]', 'testsifre123'); await c.click('button:has-text("Giriş yap")'); await c.waitForSelector('.home', { timeout: 20000 });
+  await nav(c, 'Antrenör'); await c.click('button:has-text("Hesaplar")'); await c.click('button:has-text("Veli linkleri")'); await c.waitForSelector('.modal .lr-share-row'); await c.waitForTimeout(400);
+  const row = c.locator('.modal .lr-share-row:has-text("Velili Soyadgizli")'); await row.locator('button:has-text("Link oluştur")').click(); await row.locator('a:has-text("WhatsApp")').waitFor({ timeout: 8000 });
+  const href = await row.locator('a:has-text("Gör")').getAttribute('href'); const wa = decodeURIComponent(await row.locator('a:has-text("WhatsApp")').getAttribute('href'));
+  need(/#veli=[0-9a-f]{32}$/.test(href) && wa.includes(href) && !/Soyadgizli/.test(wa), 'link ve mesaj'); await shot(c, '68-veli-linkleri');
+  const v = await newPage({ width: 390, height: 844 }); await v.goto(href); await v.waitForSelector('.pv-lesson', { timeout: 15000 });
+  const t = (await v.locator('.pv-page').textContent()).replace(/\s+/g, ' '); console.log('  veli:', t.slice(0, 620));
+  need(/Velili/.test(t) && !/Soyadgizli/.test(t), 'yalnız ilk ad'); need(/1 gün çalıştı · 14 bulmaca/.test(t), 'haftalık çalışma'); need(/At çatalı çalıştık <b>x<\/b>/.test(t) && /Çok dikkatliydi/.test(t) && /Beyaz çatal atar/.test(t) && /Açmaz/.test(t), 'bitmiş ders raporu'); need(!/GİZLİ TASLAK/.test(t) && (t.match(/birazdan eklenecek/g) || []).length === 1, 'bitmemiş dersin notu görünmemeli'); need(!/null|undefined/.test(t), 'bozuk yazı'); need(/3 dersin 2 tanesine katıldı/.test(t) && /Katılmadı/.test(t), 'yoklama'); need(!(await v.locator('input').count()), 'giriş istememeli');
+  await v.screenshot({ path: `${OUT}/69-veli-sayfasi.png` }); await v.mouse.move(195, 500); await v.mouse.wheel(0, 4000); await v.waitForTimeout(500); // the page must scroll to its end
+  const end = await v.locator('.pv-foot').boundingBox(); console.log('  sayfa sonu görünüyor:', !!end && end.y + end.height <= 844); need(end && end.y + end.height <= 844, 'sayfa aşağı kaymalı'); await v.screenshot({ path: `${OUT}/70-veli-sonu.png` });
+  await row.locator('button:has-text("Yenile")').click(); await c.locator('.modal button:text-is("Yenile")').last().click(); await c.waitForTimeout(1500); const href2 = await row.locator('a:has-text("Gör")').getAttribute('href'); need(href2 !== href, 'yeni link');
+  await v.reload(); await v.waitForSelector('text=Bu link geçerli değil', { timeout: 10000 }); await v.goto(href2); await v.waitForSelector('.pv-lesson', { timeout: 15000 }); console.log('  eski link kapandı, yenisi açılıyor');
+  await v.context().close(); await c.context().close();
+  MOCK.db.sessions = keep.s; MOCK.db.attendance = keep.a; MOCK.db.session_notes = keep.n; MOCK.db.profiles = MOCK.db.profiles.filter((x) => x.username !== 'veli.cocuk');
+}
 step('bildirim tetikleri');
 const kinds = MOCK.pushes.filter((b) => b.action === 'gonder').map((b) => b.title + ' → ' + b.ids.length);
 console.log('  gönderilen bildirimler:', kinds.join(' | '));

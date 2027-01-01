@@ -615,3 +615,32 @@ button.dp-card:hover { border-color: var(--gold); }
 .dp-cell > * { display: block; font-size: 12px; }
 .dp-cell > b { font-size: 15px; }
 @media (max-width: 860px) { .dp-nav { order: -1; width: 100%; justify-content: space-between; margin: 0; } .dp-cards { grid-template-columns: 1fr; } }
+
+/* ---------- 👪 Veli sayfası (parent.js) ---------- */
+/* body does not scroll in the app (each module does), so the parent page scrolls by itself */
+.pv-scroll { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+a.btn { text-decoration: none; }
+.pv-page { max-width: 680px; margin: 0 auto; padding: 18px 14px 40px; }
+.pv-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.pv-head img { width: 56px; height: 56px; object-fit: contain; }
+.pv-head h1 { margin: 0; font-size: 26px; }
+.pv-page .panel { margin-bottom: 12px; }
+.pv-big { font-size: 18px; }
+.pv-big b { font-size: 22px; }
+.pv-days { display: flex; gap: 6px; margin: 10px 0; }
+.pv-day { flex: 1; max-width: 62px; padding: 6px 0; text-align: center; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); font-weight: 700; color: var(--muted); min-height: 46px; }
+.pv-day small { display: block; font-size: 11px; font-weight: 600; }
+.pv-day.on { background: #e6f4ea; border-color: #cfe6d5; color: var(--good); }
+.pv-day.now { box-shadow: 0 0 0 2px var(--accent); }
+.pv-h { font-size: 20px; margin: 20px 0 10px; }
+.pv-lt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; }
+.pv-sec { margin-top: 10px; line-height: 1.5; }
+.pv-k { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .03em; }
+.pv-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-personal { background: #faf3e3; border-left: 3px solid var(--gold); border-radius: 6px; padding: 8px 10px; }
+.pv-crit { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.pv-crit > div:last-child { flex: 1; min-width: 150px; }
+.pv-hw { margin-top: 10px; }
+.pv-bar { height: 8px; border-radius: 4px; background: #efe9df; margin: 6px 0 4px; }
+.pv-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--good); }
+.pv-sch { margin-top: 4px; }

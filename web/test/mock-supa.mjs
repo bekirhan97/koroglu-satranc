@@ -6,14 +6,14 @@ import { raceCalc, mondayOf, addDays } from '../src/race-core.js';
 import crypto from 'node:crypto';
 
 export function createMock() {
-  const db = { profiles: [], kv: [], assignments: [], assignment_targets: [], reports: [], videos: [], lichess_accounts: [], announcements: [], student_coaches: [], classes: [], class_members: [], sessions: [], attendance: [], scores: [], client_errors: [], session_notes: [], session_reads: [], endgame_positions: [], opponents: [], tournament_games: [], game_comments: [], presence: [], lesson_joins: [] };
+  const db = { profiles: [], kv: [], assignments: [], assignment_targets: [], reports: [], videos: [], lichess_accounts: [], announcements: [], student_coaches: [], classes: [], class_members: [], sessions: [], attendance: [], scores: [], client_errors: [], session_notes: [], session_reads: [], endgame_positions: [], opponents: [], tournament_games: [], game_comments: [], presence: [], lesson_joins: [], parent_links: [] };
   const users = new Map(); // email -> { id, password }
   const pushes = []; // calls to the bildirim function
   const tokens = new Map(); // token -> user id
   const DOMAIN = 'kullanici.koroglu-satranc.app';
   const groupsOfMock = (sid) => db.class_members.filter((m) => m.student_id === sid).map((m) => db.classes.find((c) => c.id === m.class_id)).filter((c) => c && c.kind === 'grup').map((c) => c.name);
   const myGroupsMock = (p) => [...new Set([...(p.group_name ? [p.group_name] : []), ...groupsOfMock(p.id)])];
-  const keyOf = { kv: ['user_id', 'key'], reports: ['student_id'], profiles: ['id'], assignments: ['id'], videos: ['id'], assignment_targets: ['assignment_id', 'student_id'], announcements: ['id'], lichess_accounts: ['user_id'], classes: ['id'], class_members: ['class_id', 'student_id'], sessions: ['id'], attendance: ['session_id', 'student_id'], scores: ['id'], client_errors: ['id'], session_notes: ['session_id', 'student_id'], session_reads: ['session_id', 'student_id'], endgame_positions: ['id'], opponents: ['id'], tournament_games: ['id'], game_comments: ['game_id', 'ply'], presence: ['user_id'], lesson_joins: ['student_id', 'lesson_key'] };
+  const keyOf = { kv: ['user_id', 'key'], reports: ['student_id'], profiles: ['id'], assignments: ['id'], videos: ['id'], assignment_targets: ['assignment_id', 'student_id'], announcements: ['id'], lichess_accounts: ['user_id'], classes: ['id'], class_members: ['class_id', 'student_id'], sessions: ['id'], attendance: ['session_id', 'student_id'], scores: ['id'], client_errors: ['id'], session_notes: ['session_id', 'student_id'], session_reads: ['session_id', 'student_id'], endgame_positions: ['id'], opponents: ['id'], tournament_games: ['id'], game_comments: ['game_id', 'ply'], presence: ['user_id'], lesson_joins: ['student_id', 'lesson_key'], parent_links: ['student_id'] };
 
   const prof = (id) => db.profiles.find((x) => x.id === id);
   const academyOf = (p) => (p ? (p.role === 'coach' && !p.coach_id ? p.id : p.coach_id) : null);
@@ -136,6 +136,15 @@ export function createMock() {
           students: coach ? tr.map((r) => ({ name: prof(r.id).display_name, pts: r.pts, stars: r.stars, today: r.today, counted: r.counted })) : null }; }),
         stars: ws.filter((r) => r.stars > 0 && (coach || prof(r.id).leaderboard_ok || r.id === uid)).sort((a, b) => b.stars - a.stars).slice(0, 5).map((r) => ({ name: coach ? prof(r.id).display_name : shortName(prof(r.id).display_name), stars: r.stars, is_me: r.id === uid })) }; }) });
     }
+    if (p === '/rest/v1/rpc/parent_view') { // same shape as SQL parent_view(); no sign-in
+      const l = (db.parent_links || []).find((x) => x.token === (JSON.parse(req.postData() || '{}').link)); if (!l) return json(route, 200, null);
+      const sid = l.student_id, d = new Date(), key = (n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+      l.last_seen_at = new Date().toISOString(); l.views++;
+      const days = ((db.kv.find((k) => k.user_id === sid && k.key === 'activity') || {}).value || {}).days || {};
+      const lessons = db.sessions.filter((s) => db.attendance.some((a) => a.session_id === s.id && a.student_id === sid)).sort((a, b) => (a.date < b.date ? 1 : -1)).map((s) => ({ date: s.date, start: String(s.start_time).slice(0, 5), name: 'Özel ders', att: db.attendance.find((a) => a.session_id === s.id && a.student_id === sid).status, done: !!s.finished_at,
+        ...(s.finished_at ? { topic: s.topic, note: s.note, next: s.next_plan, critical: s.critical || null, personal: (db.session_notes.find((n) => n.session_id === s.id && n.student_id === sid) || {}).note || null, homework: null } : {}) }));
+      return json(route, 200, { name: prof(sid).display_name.split(' ')[0], today: key(0), schedule: [{ name: 'Özel ders', wd: 5, start: '16:00', dur: 60 }], lessons, homework: l.hw || [], days: Array.from({ length: 28 }, (_, i) => { const k = key(i - 27), x = days[k] || {}; return { key: k, active: Object.values(x).some((v) => v > 0), solved: (x.puzzles || 0) + (x.reviews || 0), lessons: 0, games: 0 }; }) });
+    }
     if (p === '/rest/v1/rpc/coach_daily_ratings') { // same as SQL: each student's rating history per day, coaches only
       const me = prof(userFromReq(req)); if (me.role !== 'coach') return json(route, 200, []);
       const key = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -230,6 +239,7 @@ export function createMock() {
         if (table === 'announcements') { row.id = crypto.randomUUID(); row.coach_id = uid; row.created_at = new Date().toISOString(); }
         if (table === 'videos') { row.id = row.id || crypto.randomUUID(); row.coach_id = row.coach_id || uid; row.created_at = new Date().toISOString(); }
         if (table === 'assignments') row.created_at = new Date().toISOString();
+        if (table === 'parent_links') Object.assign(row, { token: crypto.randomUUID().replace(/-/g, ''), created_at: new Date().toISOString(), last_seen_at: null, views: 0 });
         if (table === 'lesson_joins') row.joined_at = row.joined_at || new Date().toISOString();
         if (['opponents', 'tournament_games', 'game_comments'].includes(table)) { row.id = row.id || crypto.randomUUID(); row.created_at = row.created_at || new Date().toISOString(); }
         const keys = url.searchParams.get('on_conflict') ? url.searchParams.get('on_conflict').split(',') : keyOf[table];

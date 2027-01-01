@@ -45,6 +45,7 @@ import { coachToday } from './today.js';
 import { homeRace, coachRace } from './race.js';
 import { weeklyDrafts } from './weekly.js';
 import { homeCheer } from './cheer.js';
+import { showParent } from './parent.js';
 import { sessionBar, sessionBack, sessionNavigate } from './session.js';
 
 const app = document.getElementById('app');
@@ -163,7 +164,7 @@ async function start() {
   // a notification opens the site with #page (e.g. #program)
   const start = location.hash.slice(1);
   go(lr && lr.play ? 'lichess' : start && MODULES.some((m) => m.id === start) ? start : 'home');
-  window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && id !== activeId) go(id); });
+  window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id.startsWith('veli=')) return location.reload(); if (id && id !== activeId) go(id); });
 }
 
 // Student: assignments targeted at me that are not imported yet.
@@ -550,6 +551,7 @@ async function logout() {
 window.addEventListener('error', (e) => console.error(e.message));
 
 (async function boot() {
+  if (location.hash.startsWith('#veli=')) { window.addEventListener('hashchange', () => location.reload()); return showParent(app, location.hash); } // a parent's page: no sign-in
   const { data } = await supa.auth.getSession();
   if (data.session) start(); else showLogin();
 })();

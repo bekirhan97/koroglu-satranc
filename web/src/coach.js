@@ -1,5 +1,6 @@
 // Antrenör (web): öğrenci hesapları, ödevi öğrencilere gönderme, raporları çekme.
 // The desktop teacher module calls these through window.webHooks.
+import { parentLinksDialog } from './parent.js';
 import { notify } from './push.js';
 import { supa, hesap, cleanUsername } from './supa.js';
 import { h, clear, modal, toast, fmtDate } from '../../src/renderer/core/dom.js';
@@ -95,6 +96,7 @@ export function accountsHooks(me) {
       clear(body).append(h('div.sets-page',
         h('div.toolbar',
           h('button.btn.primary', { onclick: () => createDialog(groups, coaches, me, redraw) }, '+ Öğrenci hesabı aç'),
+          h('button.btn', { onclick: () => parentLinksDialog(all.filter((x) => filterTest(x))) }, '👪 Veli linkleri'),
           filterSelect(all, redraw),
           h('span.muted', `${list.length} / ${all.length} öğrenci`)),
         list.length ? h('div.table-host', h('table.games.accounts',
