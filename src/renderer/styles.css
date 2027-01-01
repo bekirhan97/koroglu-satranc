@@ -150,11 +150,16 @@ cg-board square.premove-dest.oc { background: radial-gradient(transparent 0%, tr
 cg-board square.current-premove { background-color: rgba(20, 85, 30, .45); }
 cg-board square.move-dest.oc { background: radial-gradient(transparent 0%, transparent 79%, rgba(20, 30, 50, .3) 80%); }
 cg-board square.check { background: radial-gradient(ellipse at center, rgba(255, 0, 0, 1) 0%, rgba(231, 0, 0, 1) 25%, rgba(169, 0, 0, 0) 89%, rgba(158, 0, 0, 0) 100%); }
-.cg-wrap coords { font-size: 11px; font-weight: 600; }
-.cg-wrap coords.ranks coord:nth-child(odd), .cg-wrap coords.files coord:nth-child(even) { color: #e8ecf3; }
-.cg-wrap coords.ranks coord:nth-child(even), .cg-wrap coords.files coord:nth-child(odd) { color: #6c7fa6; }
-.orientation-black.cg-wrap coords.ranks coord:nth-child(odd), .orientation-black.cg-wrap coords.files coord:nth-child(even) { color: #6c7fa6; }
-.orientation-black.cg-wrap coords.ranks coord:nth-child(even), .orientation-black.cg-wrap coords.files coord:nth-child(odd) { color: #e8ecf3; }
+/* Coordinates: chessground's own offsets are in fixed pixels, so on small boards the letters slid under the next file
+   ("a" under b, "h" off the board). Here every label sits in the corner of its own square at any size:
+   ranks top left, files bottom right. */
+.cg-wrap coords { font-size: 11px; font-weight: 700; line-height: 1; opacity: 1; }
+.cg-wrap coords.ranks { left: 0; top: 0; width: 12.5%; height: 100%; align-items: stretch; }
+.cg-wrap coords.files { left: 0; bottom: 0; width: 100%; height: auto; text-align: right; }
+.cg-wrap coords.ranks coord, .cg-wrap coords.files coord { flex: 1 1 0; min-width: 0; min-height: 0; box-sizing: border-box; transform: none; }
+.cg-wrap coords.ranks coord { padding: 2px 0 0 3px; }
+.cg-wrap coords.files coord { padding: 0 3px 2px 0; }
+.cg-wrap coords coord { color: #1b2a4e; text-shadow: 0 0 2px #fff, 0 0 2px rgba(255, 255, 255, .7); } /* one dark colour: readable on both squares (contrast > 5), whatever the square */
 
 .promo-overlay { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: grid; place-items: center; z-index: 10; }
 .promo-box { display: flex; gap: 6px; background: var(--panel); padding: 8px; border-radius: 10px; }
@@ -291,7 +296,7 @@ table.recent td { font-size: 13px; }
 .btn-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .resume { background: #fdf3e7; }
 textarea.paste { width: 100%; font-family: Consolas, Menlo, monospace; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
-.mv { cursor: pointer; }
+.mv { cursor: pointer; white-space: nowrap; }
 .mv.cur { background: #f3e4dc; }
 .editor { display: grid; grid-template-columns: minmax(300px, 460px) 1fr; gap: 14px; align-items: start; }
 .editor-board { display: flex; flex-direction: column; gap: 6px; }

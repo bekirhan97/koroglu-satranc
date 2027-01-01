@@ -331,9 +331,9 @@ class GameView {
     g.moves.forEach((u, i) => {
       const c = new Chess(fens[i]);
       const san = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san;
-      if (color === 'w') host.append(h('span.mvnum', `${num}.`));
-      else if (i === 0) host.append(h('span.mvnum', `${num}...`));
-      host.append(h('span.mv' + (idx === i + 1 ? '.cur' : ''), { onclick: () => this.goto(i + 1) }, localSan(san, tr())));
+      // the number is part of the move, so it never stays alone at the end of a line
+      const label = color === 'w' ? `${num}. ` : i === 0 ? `${num}... ` : null;
+      host.append(h('span.mv' + (idx === i + 1 ? '.cur' : ''), { onclick: () => this.goto(i + 1) }, label ? h('span.mvnum', label) : null, localSan(san, tr())));
       if (color === 'b') num++;
       color = color === 'w' ? 'b' : 'w';
     });

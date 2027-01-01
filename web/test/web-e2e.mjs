@@ -825,6 +825,14 @@ step('grup yarışı: 9 doğrudan 10. doğruya → puan; öğrenci tek tek puanl
   let t = await text(y); console.log('  öğrenci:', t.slice(0, 330));
   need(/Bugün 9 doğru/.test(t), 'Storm/Rush en çok 5 sayılmalı'); need(/Yarış Ü\. ⭐1/.test(t), 'onaylı yıldız görünmeli'); need(!/Yarış İ/.test(t), 'onaysız öğrencinin adı görünmemeli');
   await y.click('.race-panel button:has-text("Bulmaca çöz")'); await y.waitForSelector('.pz-host button:has-text("İpucu")', { timeout: 60000 }); await y.waitForTimeout(1300);
+  { // board letters and numbers: each in its own square on a phone, and readable
+    const bad = await y.evaluate(() => { const r = document.querySelector('.pz-host cg-board').getBoundingClientRect(), q = r.width / 8, black = !!document.querySelector('.pz-host coords.files.black'), out = [];
+      const mid = (c) => { const g = document.createRange(); g.selectNodeContents(c); const t = g.getBoundingClientRect(); return [(t.left + t.width / 2 - r.left) / q, (t.top + t.height / 2 - r.top) / q]; };
+      document.querySelectorAll('.pz-host coords.files coord').forEach((c, i) => { const [x, yy] = mid(c); if (Math.floor(x) !== (black ? 7 - i : i) || Math.floor(yy) !== 7) out.push(c.textContent + ' ' + x.toFixed(2)); });
+      document.querySelectorAll('.pz-host coords.ranks coord').forEach((c, i) => { const [x, yy] = mid(c); if (Math.floor(yy) !== (black ? i : 7 - i) || Math.floor(x) !== 0) out.push(c.textContent + ' ' + yy.toFixed(2)); });
+      return out; });
+    console.log('  tahta harf ve rakamları:', bad.length ? 'KAYIK ' + bad.join(', ') : 'yerinde'); need(!bad.length, 'tahta harfleri kaymış: ' + bad.join(', ')); await shot(y, '67-tahta-harfleri');
+  }
   for (let i = 0; i < 12 && !(await y.locator('.pz-host button:has-text("Tekrar dene")').count()); i++) {
     const m = await y.evaluate(() => { const p = window.__currentPuzzle; return { moves: p.moves, white: (p.fen.split(' ')[1] === 'w') !== !!p.firstAuto, first: p.firstAuto ? 1 : 0 }; });
     const u = m.moves[m.first + 2 * i]; if (!u) break;

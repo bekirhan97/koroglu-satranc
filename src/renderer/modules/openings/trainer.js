@@ -62,10 +62,10 @@ export class LineTrainer {
     const items = [];
     this.line.forEach((n, k) => {
       const fen = n.parent.fen.split(' ');
-      if (fen[1] === 'w' || k === 0) items.push(h('span.mvnum', fen[1] === 'w' ? `${fen[5]}.` : `${fen[5]}...`));
+      const num = fen[1] === 'w' || k === 0 ? h('span.mvnum', fen[1] === 'w' ? `${fen[5]}. ` : `${fen[5]}... `) : null; // inside the move: never alone at a line end
       const hidden = this.phase === 'test' && k >= this.i;
       const key = isUserMove(n, this.rep.color) ? this.srs[cardKey(n)] : null;
-      items.push(h('span.mv' + (k === this.i - 1 ? '.cur' : ''), { title: key ? `Seviye: ${LEVEL_NAMES[key.lv]}` : '' }, hidden ? '…' : localSan(n.san, tr())));
+      items.push(h('span.mv' + (k === this.i - 1 ? '.cur' : ''), { title: key ? `Seviye: ${LEVEL_NAMES[key.lv]}` : '' }, num, hidden ? '…' : localSan(n.san, tr())));
     });
     clear(this.pathHost).append(h('div.panel-title', `Çizgi ${this.index}/${this.total}`), h('div.movelist.flat', items));
     // buttons
